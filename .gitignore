@@ -1,0 +1,33 @@
+# Raw datasets (heavy files - do not push to GitHub)
+data/*
+!data/splits/
+!data/splits/**
+!data/cifar10/
+!data/cifar10/*.npy
+!data/cifar100/
+!data/cifar100/*.npy
+!data/tinyimagenet/
+!data/tinyimagenet/*.npy
+data/*.zip
+data/*.tar.gz
+
+# Heavy model checkpoints (share via Google Drive instead)
+outputs/checkpoints/*
+!outputs/checkpoints/.gitkeep
+*.pth
+*.pt
+
+# Keep logs, tables, and figures tracked on GitHub
+!outputs/logs/
+!outputs/tables/
+!outputs/figures/
+
+# Python / Jupyter / IDE / OS
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
