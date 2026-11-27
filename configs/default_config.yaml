@@ -22,5 +22,17 @@ train_vit:
   weight_decay: 0.05
   grad_clip: 1.0
 
+resnet:
+  base_width: 60
+
+train_resnet:
+  batch_size: 128
+  epochs: 60
+  lr: 0.1
+  momentum: 0.9
+  weight_decay: 0.0005
+  label_smoothing: 0.1
+  eta_min: 0.00001
+
 
 
