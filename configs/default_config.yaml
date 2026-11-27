@@ -1,0 +1,38 @@
+seed: 42
+dataset: cifar100
+img_size: 32
+num_classes: 100
+mean: [0.5071, 0.4867, 0.4408]
+std: [0.2675, 0.2565, 0.2761]
+
+vit:
+  patch_size: 4
+  embed_dim: 384
+  depth: 6
+  num_heads: 6
+  mlp_ratio: 3.5
+  drop_rate: 0.1
+  drop_path_rate: 0.15
+
+train_vit:
+  batch_size: 128
+  epochs: 200
+  warmup_epochs: 15
+  lr: 0.001
+  weight_decay: 0.05
+  grad_clip: 1.0
+
+resnet:
+  base_width: 60
+
+train_resnet:
+  batch_size: 128
+  epochs: 60
+  lr: 0.1
+  momentum: 0.9
+  weight_decay: 0.0005
+  label_smoothing: 0.1
+  eta_min: 0.00001
+
+
+
