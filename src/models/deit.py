@@ -5,10 +5,6 @@ from src.models.vit import SmallViT, count_parameters
 
 
 class SmallDeiT(SmallViT):
-    """
-    DeiT cho ảnh nhỏ (CIFAR-100: 32x32, patch 4x4).
-    Thêm [DIST] token và dist_head để học inductive bias từ ResNet Teacher (~9.88M tham số).
-    """
     def __init__(
         self,
         img_size: int = 32,
@@ -40,7 +36,7 @@ class SmallDeiT(SmallViT):
         )
         num_patches = self.patch_embed.num_patches
 
-        # Thêm [DIST] token, mở rộng pos_embed lên (num_patches + 2) và thêm dist_head
+        
         self.dist_token = nn.Parameter(torch.zeros(1, 1, embed_dim))
         self.pos_embed = nn.Parameter(torch.zeros(1, num_patches + 2, embed_dim))
         self.dist_head = nn.Linear(embed_dim, num_classes)
@@ -52,11 +48,10 @@ class SmallDeiT(SmallViT):
 
     def forward(self, x: torch.Tensor, return_attn: bool = False):
         B = x.shape[0]
-        x = self.patch_embed(x)  # (B, 64, 384)
+        x = self.patch_embed(x)  
 
         cls_tokens = self.cls_token.expand(B, -1, -1)
         dist_tokens = self.dist_token.expand(B, -1, -1)
-        # Thứ tự token: [CLS] (0), [DIST] (1), 64 patch ảnh (2..65)
         x = torch.cat((cls_tokens, dist_tokens, x), dim=1)
         x = self.pos_drop(x + self.pos_embed)
 
@@ -71,10 +66,8 @@ class SmallDeiT(SmallViT):
         dist_logits = self.dist_head(x[:, 1])
 
         if self.training:
-            # Khi train: trả về cả 2 nhánh logits để tính DistillationLoss
             out = (cls_logits, dist_logits)
         else:
-            # Khi eval/inference: trung bình 2 nhánh
             out = (cls_logits + dist_logits) * 0.5
 
         if return_attn:

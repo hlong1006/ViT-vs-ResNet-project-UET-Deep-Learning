@@ -4,7 +4,6 @@ import torch.nn.functional as F
 
 
 class DropPath(nn.Module):
-    """Stochastic Depth: bỏ ngẫu nhiên nhánh residual theo từng mẫu trong batch."""
     def __init__(self, drop_prob: float = 0.0):
         super().__init__()
         self.drop_prob = drop_prob
@@ -19,7 +18,6 @@ class DropPath(nn.Module):
 
 
 class PatchEmbedding(nn.Module):
-    """Cắt ảnh thành các patch không chồng lấn và chiếu lên không gian embed_dim."""
     def __init__(self, img_size: int = 32, patch_size: int = 4, in_channels: int = 3, embed_dim: int = 384):
         super().__init__()
         assert img_size % patch_size == 0, f"img_size ({img_size}) phải chia hết cho patch_size ({patch_size})"
@@ -34,14 +32,12 @@ class PatchEmbedding(nn.Module):
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # (B, 3, 32, 32) -> (B, 384, 8, 8) -> (B, 64, 384)
         x = self.proj(x)
         x = x.flatten(2).transpose(1, 2)
         return x
 
 
 class MultiHeadSelfAttention(nn.Module):
-    """MHSA để trích xuất trực tiếp ma trận attention (B, num_heads, N, N)."""
     def __init__(self, embed_dim: int, num_heads: int, qkv_bias: bool = True,
                  attn_drop: float = 0.0, proj_drop: float = 0.0):
         super().__init__()
@@ -58,7 +54,7 @@ class MultiHeadSelfAttention(nn.Module):
     def forward(self, x: torch.Tensor):
         B, N, C = x.shape
         qkv = self.qkv(x).reshape(B, N, 3, self.num_heads, self.head_dim).permute(2, 0, 3, 1, 4)
-        q, k, v = qkv.unbind(0)  # Mỗi tensor có shape (B, num_heads, N, head_dim)
+        q, k, v = qkv.unbind(0)  
 
         attn_scores = (q @ k.transpose(-2, -1)) * self.scale
         attn_weights = attn_scores.softmax(dim=-1)  
@@ -85,7 +81,6 @@ class MLP(nn.Module):
 
 
 class TransformerEncoderBlock(nn.Module):
-    """Pre-Norm Transformer Block."""
     def __init__(self, embed_dim: int, num_heads: int, mlp_ratio: float = 3.5,
                  qkv_bias: bool = True, drop: float = 0.1, attn_drop: float = 0.0,
                  drop_path: float = 0.0):
@@ -108,9 +103,6 @@ class TransformerEncoderBlock(nn.Module):
 
 
 class SmallViT(nn.Module):
-    """
-    Cấu hình ViT: ~9.84M tham số
-    """
     def __init__(
         self,
         img_size: int = 32,
@@ -133,12 +125,12 @@ class SmallViT(nn.Module):
         self.patch_embed = PatchEmbedding(img_size, patch_size, in_channels, embed_dim)
         num_patches = self.patch_embed.num_patches
 
-        # [CLS] token và Positional Embedding học được
+        
         self.cls_token = nn.Parameter(torch.zeros(1, 1, embed_dim))
         self.pos_embed = nn.Parameter(torch.zeros(1, num_patches + 1, embed_dim))
         self.pos_drop = nn.Dropout(p=drop_rate)
 
-        # Tăng dần xác suất DropPath từ layer nông đến layer sâu
+        
         dpr = torch.linspace(0, drop_path_rate, depth).tolist()
         self.blocks = nn.ModuleList([
             TransformerEncoderBlock(
@@ -172,10 +164,10 @@ class SmallViT(nn.Module):
 
     def forward(self, x: torch.Tensor, return_attn: bool = False):
         B = x.shape[0]
-        x = self.patch_embed(x)  # (B, 64, 384)
+        x = self.patch_embed(x)  
 
         cls_tokens = self.cls_token.expand(B, -1, -1)
-        x = torch.cat((cls_tokens, x), dim=1)  # (B, 65, 384)
+        x = torch.cat((cls_tokens, x), dim=1) 
         x = self.pos_drop(x + self.pos_embed)
 
         attn_list = []
@@ -185,7 +177,7 @@ class SmallViT(nn.Module):
                 attn_list.append(attn_weights)
 
         x = self.norm(x)
-        logits = self.head(x[:, 0])  # Vector [CLS] ở chỉ số 0
+        logits = self.head(x[:, 0]) 
 
         if return_attn:
             return logits, attn_list
@@ -193,7 +185,6 @@ class SmallViT(nn.Module):
 
     @torch.no_grad()
     def predict_proba(self, x: torch.Tensor):
-        """Trả về (nhãn dự đoán, phân phối xác suất Softmax)."""
         self.eval()
         logits = self.forward(x, return_attn=False)
         probs = F.softmax(logits, dim=-1)
@@ -206,7 +197,7 @@ def count_parameters(model: nn.Module) -> int:
 
 
 if __name__ == "__main__":
-    model = SmallViT()  # Dùng trực tiếp cấu hình mặc định CIFAR-100 (~9.84M)
+    model = SmallViT()  
     x = torch.randn(4, 3, 32, 32)
 
     logits, attns = model(x, return_attn=True)

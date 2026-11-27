@@ -4,10 +4,6 @@ import torch.nn.functional as F
 
 
 class DistillationLoss(nn.Module):
-    """
-    Kết hợp Base Loss (nhánh [CLS] với nhãn thật) và Distillation Loss
-    (nhánh [DIST] học theo ResNet Teacher đã đóng băng trọng số).
-    """
     def __init__(
         self,
         teacher_model: nn.Module,
@@ -30,7 +26,6 @@ class DistillationLoss(nn.Module):
 
     def _base_loss(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
         if targets.ndim == 2:
-            # Nhãn mềm đã trộn từ Mixup/CutMix có shape (B, num_classes)
             return -(targets * F.log_softmax(logits, dim=-1)).sum(dim=-1).mean()
         return F.cross_entropy(logits, targets, label_smoothing=self.label_smoothing)
 
@@ -57,7 +52,6 @@ class DistillationLoss(nn.Module):
 
 
 if __name__ == "__main__":
-    # Test nhanh với Teacher và Student giả lập trên CIFAR-100
     dummy_teacher = nn.Sequential(nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(3, 100))
     x = torch.randn(4, 3, 32, 32)
     cls_logits = torch.randn(4, 100, requires_grad=True)

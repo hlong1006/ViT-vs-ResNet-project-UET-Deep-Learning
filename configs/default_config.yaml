@@ -1,12 +1,37 @@
 seed: 42
-dataset: cifar100
-img_size: 32
-num_classes: 100
-mean: [0.5071, 0.4867, 0.4408]
-std: [0.2675, 0.2565, 0.2761]
 
+
+
+
+# DATASET 
+datasets:
+  cifar10:
+    img_size: 32
+    num_classes: 10
+    patch_size: 4            
+    mean: [0.4914, 0.4822, 0.4465]
+    std:  [0.2470, 0.2435, 0.2616]
+
+  cifar100:
+    img_size: 32
+    num_classes: 100
+    patch_size: 4           
+    mean: [0.5071, 0.4867, 0.4408]
+    std:  [0.2675, 0.2565, 0.2761]
+
+  tinyimagenet:
+    img_size: 64
+    num_classes: 200
+    patch_size: 8           
+    mean: [0.4802, 0.4481, 0.3975]
+    std:  [0.2770, 0.2691, 0.2821]
+
+
+
+
+
+# ViT
 vit:
-  patch_size: 4
   embed_dim: 384
   depth: 6
   num_heads: 6
@@ -14,13 +39,11 @@ vit:
   drop_rate: 0.1
   drop_path_rate: 0.15
 
-train_vit:
+# TRAINING HYPERPARAMS (ViT)
+train:
   batch_size: 128
   epochs: 200
   warmup_epochs: 15
   lr: 0.001
   weight_decay: 0.05
   grad_clip: 1.0
-
-
-

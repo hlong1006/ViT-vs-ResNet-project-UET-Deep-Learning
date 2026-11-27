@@ -1,7 +1,7 @@
-
-data/*
+data/
 !data/splits/
-!data/splits/*.npy
+!data/splits/*/
+!data/splits/*/*.npy
 
 
 outputs/*

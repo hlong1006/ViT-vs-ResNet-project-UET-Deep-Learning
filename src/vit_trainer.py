@@ -9,7 +9,6 @@ import torch.nn.functional as F
 
 
 def make_param_groups(model: nn.Module, weight_decay: float = 0.05):
-    """Không áp weight decay lên bias, LayerNorm, cls_token, dist_token, pos_embed."""
     decay, no_decay = [], []
     no_decay_keywords = ("bias", "norm", "pos_embed", "cls_token", "dist_token")
     for name, param in model.named_parameters():
@@ -31,7 +30,6 @@ def build_warmup_cosine_scheduler(
     warmup_epochs: int,
     min_lr_ratio: float = 0.01,
 ):
-    """Linear Warmup trong warmup_epochs đầu, sau đó giảm theo Cosine Annealing."""
     def lr_lambda(epoch: int):
         if epoch < warmup_epochs:
             return float(epoch + 1) / float(max(1, warmup_epochs))
@@ -51,7 +49,6 @@ def apply_mixup_cutmix(
     prob: float = 0.5,
     label_smoothing: float = 0.1,
 ):
-    """Áp ngẫu nhiên Mixup hoặc CutMix và trả về (ảnh_trộn, nhãn_mềm)."""
     y_one_hot = F.one_hot(y, num_classes=num_classes).float()
     y_smooth = y_one_hot * (1.0 - label_smoothing) + label_smoothing / num_classes
 
@@ -84,7 +81,6 @@ def apply_mixup_cutmix(
 
 @torch.no_grad()
 def evaluate(model: nn.Module, loader, device: torch.device):
-    """Đánh giá model trên val/test loader, trả về (loss, top1_acc, top5_acc)."""
     model.eval()
     total_loss, top1_correct, top5_correct, total = 0.0, 0, 0, 0
     for images, targets in loader:
@@ -121,7 +117,6 @@ def train_transformer(
     grad_clip: float = 1.0,
     use_amp: bool = True,
 ):
-    """Dùng chung cho cả ViT (distill_criterion=None) và DeiT."""
     ckpt_dir = os.path.dirname(save_ckpt_path)
     log_dir = os.path.dirname(save_log_path)
     if ckpt_dir:
@@ -135,9 +130,9 @@ def train_transformer(
 
     optimizer = torch.optim.AdamW(make_param_groups(model, weight_decay), lr=lr)
     scheduler = build_warmup_cosine_scheduler(optimizer, epochs, warmup_epochs)
-    scaler = torch.amp.GradScaler("cuda", enabled=amp_enabled)
+    scaler = torch.amp.GradScaler(amp_device, enabled=amp_enabled)
 
-    best_top1 = 0.0
+    best_top1 = -1.0
     fieldnames = ["epoch", "train_loss", "val_loss", "val_top1", "val_top5", "lr", "time_sec"]
 
     with open(save_log_path, "w", newline="") as f:
@@ -213,7 +208,6 @@ def train_transformer(
 
 
 if __name__ == "__main__":
-    # Test nhanh scheduler và Mixup/CutMix
     dummy_model = nn.Linear(16, 100)
     opt = torch.optim.AdamW(make_param_groups(dummy_model), lr=1e-3)
     sched = build_warmup_cosine_scheduler(opt, total_epochs=200, warmup_epochs=15)
