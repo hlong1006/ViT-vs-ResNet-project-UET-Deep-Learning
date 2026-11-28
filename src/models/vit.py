@@ -3,22 +3,9 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
-class DropPath(nn.Module):
-    def __init__(self, drop_prob: float = 0.0):
-        super().__init__()
-        self.drop_prob = drop_prob
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        if self.drop_prob == 0.0 or not self.training:
-            return x
-        keep_prob = 1.0 - self.drop_prob
-        shape = (x.shape[0],) + (1,) * (x.ndim - 1)
-        random_tensor = x.new_empty(shape).bernoulli_(keep_prob)
-        return x.div(keep_prob) * random_tensor
-
-
 class PatchEmbedding(nn.Module):
-    def __init__(self, img_size: int = 32, patch_size: int = 4, in_channels: int = 3, embed_dim: int = 384):
+    # Cắt ảnh thành các patch không chồng lấn và chiếu lên không gian embed_dim
+    def __init__(self, img_size: int = 32, patch_size: int = 4, in_channels: int = 3, embed_dim: int = 256):
         super().__init__()
         assert img_size % patch_size == 0, f"img_size ({img_size}) phải chia hết cho patch_size ({patch_size})"
         self.img_size = img_size
@@ -32,6 +19,7 @@ class PatchEmbedding(nn.Module):
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # (B, C, H, W) -> (B, D, H/P, W/P) -> (B, N, D)
         x = self.proj(x)
         x = x.flatten(2).transpose(1, 2)
         return x
@@ -54,10 +42,10 @@ class MultiHeadSelfAttention(nn.Module):
     def forward(self, x: torch.Tensor):
         B, N, C = x.shape
         qkv = self.qkv(x).reshape(B, N, 3, self.num_heads, self.head_dim).permute(2, 0, 3, 1, 4)
-        q, k, v = qkv.unbind(0)  
+        q, k, v = qkv.unbind(0)
 
         attn_scores = (q @ k.transpose(-2, -1)) * self.scale
-        attn_weights = attn_scores.softmax(dim=-1)  
+        attn_weights = attn_scores.softmax(dim=-1)
 
         attn = self.attn_drop(attn_weights)
         out = (attn @ v).transpose(1, 2).reshape(B, N, C)
@@ -66,6 +54,7 @@ class MultiHeadSelfAttention(nn.Module):
 
 
 class MLP(nn.Module):
+    # Khối Feed-Forward 2 tầng với GELU.
     def __init__(self, in_features: int, hidden_features: int, drop: float = 0.0):
         super().__init__()
         self.fc1 = nn.Linear(in_features, hidden_features)
@@ -81,24 +70,21 @@ class MLP(nn.Module):
 
 
 class TransformerEncoderBlock(nn.Module):
-    def __init__(self, embed_dim: int, num_heads: int, mlp_ratio: float = 3.5,
-                 qkv_bias: bool = True, drop: float = 0.1, attn_drop: float = 0.0,
-                 drop_path: float = 0.0):
+    def __init__(self, embed_dim: int, num_heads: int, mlp_ratio: float = 4.0,
+                 qkv_bias: bool = True, drop: float = 0.1, attn_drop: float = 0.0):
         super().__init__()
         self.norm1 = nn.LayerNorm(embed_dim)
         self.attn = MultiHeadSelfAttention(
             embed_dim, num_heads, qkv_bias=qkv_bias,
             attn_drop=attn_drop, proj_drop=drop
         )
-        self.drop_path = DropPath(drop_path) if drop_path > 0.0 else nn.Identity()
-
         self.norm2 = nn.LayerNorm(embed_dim)
         self.mlp = MLP(embed_dim, int(embed_dim * mlp_ratio), drop=drop)
 
     def forward(self, x: torch.Tensor):
         attn_out, attn_weights = self.attn(self.norm1(x))
-        x = x + self.drop_path(attn_out)
-        x = x + self.drop_path(self.mlp(self.norm2(x)))
+        x = x + attn_out
+        x = x + self.mlp(self.norm2(x))
         return x, attn_weights
 
 
@@ -109,14 +95,13 @@ class SmallViT(nn.Module):
         patch_size: int = 4,
         in_channels: int = 3,
         num_classes: int = 100,
-        embed_dim: int = 384,
-        depth: int = 6,
-        num_heads: int = 6,
-        mlp_ratio: float = 3.5,
+        embed_dim: int = 256,
+        depth: int = 12,
+        num_heads: int = 8,
+        mlp_ratio: float = 4.0,
         qkv_bias: bool = True,
         drop_rate: float = 0.1,
         attn_drop_rate: float = 0.0,
-        drop_path_rate: float = 0.15,
     ):
         super().__init__()
         self.num_classes = num_classes
@@ -125,13 +110,11 @@ class SmallViT(nn.Module):
         self.patch_embed = PatchEmbedding(img_size, patch_size, in_channels, embed_dim)
         num_patches = self.patch_embed.num_patches
 
-        
+        # [CLS] token và 1D Positional Embedding học được
         self.cls_token = nn.Parameter(torch.zeros(1, 1, embed_dim))
         self.pos_embed = nn.Parameter(torch.zeros(1, num_patches + 1, embed_dim))
         self.pos_drop = nn.Dropout(p=drop_rate)
 
-        
-        dpr = torch.linspace(0, drop_path_rate, depth).tolist()
         self.blocks = nn.ModuleList([
             TransformerEncoderBlock(
                 embed_dim=embed_dim,
@@ -140,9 +123,8 @@ class SmallViT(nn.Module):
                 qkv_bias=qkv_bias,
                 drop=drop_rate,
                 attn_drop=attn_drop_rate,
-                drop_path=dpr[i],
             )
-            for i in range(depth)
+            for _ in range(depth)
         ])
 
         self.norm = nn.LayerNorm(embed_dim)
@@ -154,7 +136,7 @@ class SmallViT(nn.Module):
         nn.init.trunc_normal_(self.cls_token, std=0.02)
         nn.init.trunc_normal_(self.pos_embed, std=0.02)
         for m in self.modules():
-            if isinstance(m, nn.Linear):
+            if isinstance(m, (nn.Linear, nn.Conv2d)):
                 nn.init.trunc_normal_(m.weight, std=0.02)
                 if m.bias is not None:
                     nn.init.zeros_(m.bias)
@@ -164,10 +146,10 @@ class SmallViT(nn.Module):
 
     def forward(self, x: torch.Tensor, return_attn: bool = False):
         B = x.shape[0]
-        x = self.patch_embed(x)  
+        x = self.patch_embed(x)  # (B, 64, D)
 
         cls_tokens = self.cls_token.expand(B, -1, -1)
-        x = torch.cat((cls_tokens, x), dim=1) 
+        x = torch.cat((cls_tokens, x), dim=1)  # (B, 65, D)
         x = self.pos_drop(x + self.pos_embed)
 
         attn_list = []
@@ -177,7 +159,7 @@ class SmallViT(nn.Module):
                 attn_list.append(attn_weights)
 
         x = self.norm(x)
-        logits = self.head(x[:, 0]) 
+        logits = self.head(x[:, 0])
 
         if return_attn:
             return logits, attn_list
@@ -185,6 +167,7 @@ class SmallViT(nn.Module):
 
     @torch.no_grad()
     def predict_proba(self, x: torch.Tensor):
+        # Trả về (nhãn dự đoán, phân phối xác suất Softmax)
         self.eval()
         logits = self.forward(x, return_attn=False)
         probs = F.softmax(logits, dim=-1)

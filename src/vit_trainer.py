@@ -2,7 +2,6 @@ import csv
 import math
 import os
 import time
-import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -10,7 +9,7 @@ import torch.nn.functional as F
 
 def make_param_groups(model: nn.Module, weight_decay: float = 0.05):
     decay, no_decay = [], []
-    no_decay_keywords = ("bias", "norm", "pos_embed", "cls_token", "dist_token")
+    no_decay_keywords = ("bias", "norm", "pos_embed", "cls_token")
     for name, param in model.named_parameters():
         if not param.requires_grad:
             continue
@@ -40,45 +39,6 @@ def build_warmup_cosine_scheduler(
     return torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
 
 
-def apply_mixup_cutmix(
-    x: torch.Tensor,
-    y: torch.Tensor,
-    num_classes: int = 100,
-    mixup_alpha: float = 0.8,
-    cutmix_alpha: float = 1.0,
-    prob: float = 0.5,
-    label_smoothing: float = 0.1,
-):
-    y_one_hot = F.one_hot(y, num_classes=num_classes).float()
-    y_smooth = y_one_hot * (1.0 - label_smoothing) + label_smoothing / num_classes
-
-    if np.random.rand() > prob:
-        return x, y_smooth
-
-    B, _, H, W = x.shape
-    perm = torch.randperm(B, device=x.device)
-
-    if np.random.rand() < 0.5:
-        # Mixup
-        lam = float(np.random.beta(mixup_alpha, mixup_alpha))
-        x_mixed = lam * x + (1.0 - lam) * x[perm]
-    else:
-        # CutMix
-        lam = float(np.random.beta(cutmix_alpha, cutmix_alpha))
-        cut_ratio = math.sqrt(1.0 - lam)
-        cut_w, cut_h = int(W * cut_ratio), int(H * cut_ratio)
-        cx, cy = np.random.randint(W), np.random.randint(H)
-        x1, x2 = np.clip(cx - cut_w // 2, 0, W), np.clip(cx + cut_w // 2, 0, W)
-        y1, y2 = np.clip(cy - cut_h // 2, 0, H), np.clip(cy + cut_h // 2, 0, H)
-
-        x_mixed = x.clone()
-        x_mixed[:, :, y1:y2, x1:x2] = x[perm, :, y1:y2, x1:x2]
-        lam = 1.0 - ((x2 - x1) * (y2 - y1) / float(W * H))
-
-    y_mixed = lam * y_smooth + (1.0 - lam) * y_smooth[perm]
-    return x_mixed, y_mixed
-
-
 @torch.no_grad()
 def evaluate(model: nn.Module, loader, device: torch.device):
     model.eval()
@@ -91,16 +51,17 @@ def evaluate(model: nn.Module, loader, device: torch.device):
         loss = F.cross_entropy(logits, targets)
 
         total_loss += loss.item() * images.size(0)
-        _, pred = logits.topk(5, dim=1, largest=True, sorted=True)
+        max_k = min(5, logits.size(1))
+        _, pred = logits.topk(max_k, dim=1, largest=True, sorted=True)
         correct = pred.eq(targets.view(-1, 1).expand_as(pred))
         top1_correct += correct[:, :1].sum().item()
-        top5_correct += correct[:, :5].sum().item()
+        top5_correct += correct[:, :max_k].sum().item()
         total += images.size(0)
 
     return total_loss / total, 100.0 * top1_correct / total, 100.0 * top5_correct / total
 
 
-def train_transformer(
+def train_vit(
     model: nn.Module,
     train_loader,
     val_loader,
@@ -111,9 +72,7 @@ def train_transformer(
     warmup_epochs: int = 15,
     lr: float = 1e-3,
     weight_decay: float = 0.05,
-    use_mixup_cutmix: bool = False,
-    distill_criterion=None,
-    num_classes: int = 100,
+    label_smoothing: float = 0.0,
     grad_clip: float = 1.0,
     use_amp: bool = True,
 ):
@@ -147,20 +106,10 @@ def train_transformer(
             images = images.to(device, non_blocking=True)
             targets = targets.to(device, non_blocking=True)
 
-            if use_mixup_cutmix:
-                images, soft_targets = apply_mixup_cutmix(images, targets, num_classes=num_classes)
-            else:
-                soft_targets = targets
-
             optimizer.zero_grad(set_to_none=True)
             with torch.amp.autocast(device_type=amp_device, enabled=amp_enabled):
-                outputs = model(images)
-                if distill_criterion is not None:
-                    loss = distill_criterion(images, outputs, soft_targets)
-                elif soft_targets.ndim == 2:
-                    loss = -(soft_targets * F.log_softmax(outputs, dim=-1)).sum(dim=-1).mean()
-                else:
-                    loss = F.cross_entropy(outputs, soft_targets, label_smoothing=0.1)
+                logits = model(images)
+                loss = F.cross_entropy(logits, targets, label_smoothing=label_smoothing)
 
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)
@@ -218,9 +167,8 @@ if __name__ == "__main__":
         opt.step()
         sched.step()
 
-    x = torch.randn(8, 3, 32, 32)
-    y = torch.randint(0, 100, (8,))
-    x_mix, y_mix = apply_mixup_cutmix(x, y, num_classes=100, prob=1.0)
-
-    print(f"LR epoch 1  : {lrs[0]:.6f} | epoch 15 (peak): {lrs[14]:.6f} | epoch 200 (end): {lrs[-1]:.6f}")
-    print(f"Mixup/CutMix: x={x_mix.shape}, y_soft={y_mix.shape}, row_sum={y_mix[0].sum().item():.4f}")
+    print(
+        f"LR epoch 1: {lrs[0]:.6f} | "
+        f"epoch 15 (peak): {lrs[14]:.6f} | "
+        f"epoch 200 (end): {lrs[-1]:.6f}"
+    )
