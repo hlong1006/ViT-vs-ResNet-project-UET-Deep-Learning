@@ -1,9 +1,19 @@
-data/
+# Raw datasets (heavy files - do not push to GitHub)
+data/*
 !data/splits/
 !data/splits/*/
 !data/splits/*/*.npy
+!data/splits/*.npy
+!data/cifar10/
+!data/cifar10/*.npy
+!data/cifar100/
+!data/cifar100/*.npy
+!data/tinyimagenet/
+!data/tinyimagenet/*.npy
+data/*.zip
+data/*.tar.gz
 
-
+# Ignore all outputs (checkpoints, figures, logs, tables) except .gitkeep
 outputs/*
 !outputs/checkpoints/
 !outputs/logs/
@@ -11,11 +21,18 @@ outputs/*
 !outputs/tables/
 outputs/*/*
 !outputs/*/.gitkeep
+*.pth
+*.pt
 
+# Draft report PDF
+Deep_learning.pdf
 
+# Python / Jupyter / IDE / OS
 __pycache__/
 *.py[cod]
+*$py.class
 .ipynb_checkpoints/
 .vscode/
 .idea/
 .DS_Store
+Thumbs.db

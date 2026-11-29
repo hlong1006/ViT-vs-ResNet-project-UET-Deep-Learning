@@ -11,7 +11,7 @@ paths:
 # DATA & DATASETS
 data:
   ratios: [10, 50, 100]
-  aug_type: "basic"          
+  aug_type: "basic"
   num_workers: 2
 
 datasets:
@@ -42,7 +42,7 @@ datasets:
     mean: [0.4802, 0.4481, 0.3975]
     std: [0.2770, 0.2691, 0.2821]
 
-# MODEL: SmallViT 
+# MODEL: SmallViT
 vit:
   in_channels: 3
   embed_dim: 256
@@ -77,5 +77,18 @@ analysis:
     target_size: 128
     topk: 3
   attention_distance:
-    patch_size: 1            
+    patch_size: 1
     max_batches: 10
+
+# MODEL & TRAINING HYPERPARAMS (ResNet-18)
+resnet:
+  base_width: 60
+
+train_resnet:
+  batch_size: 128
+  epochs: 60
+  lr: 0.1
+  momentum: 0.9
+  weight_decay: 0.0005
+  label_smoothing: 0.1
+  eta_min: 0.00001
