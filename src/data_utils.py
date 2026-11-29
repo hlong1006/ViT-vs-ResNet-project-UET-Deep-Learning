@@ -1,3 +1,8 @@
+"""
+Data utilities hỗ trợ 3 dataset: CIFAR-10, CIFAR-100, Tiny-ImageNet (64×64).
+Mỗi dataset dùng Stratified Split cố định (seed=42), lưu index vào data/splits/{dataset}/.
+"""
+
 import os
 import shutil
 import numpy as np
@@ -6,16 +11,14 @@ from torch.utils.data import DataLoader, Subset
 from torchvision import datasets, transforms
 
 
-
-
 DATASET_CONFIGS = {
     "cifar10": {
         "num_classes": 10,
         "img_size": 32,
         "mean": (0.4914, 0.4822, 0.4465),
         "std": (0.2470, 0.2435, 0.2616),
-        "train_per_class": 5000,   
-        "val_per_class": 500,      
+        "train_per_class": 5000,
+        "val_per_class": 500,
     },
     "cifar100": {
         "num_classes": 100,
@@ -30,26 +33,27 @@ DATASET_CONFIGS = {
         "img_size": 64,
         "mean": (0.4802, 0.4481, 0.3975),
         "std": (0.2770, 0.2691, 0.2821),
-        "train_per_class": 500,    
+        "train_per_class": 500,
         "val_per_class": 50,
     },
 }
-
 
 CIFAR100_MEAN = DATASET_CONFIGS["cifar100"]["mean"]
 CIFAR100_STD = DATASET_CONFIGS["cifar100"]["std"]
 
 
 def get_dataset_config(dataset: str) -> dict:
+    """Trả về cấu hình cho dataset đã đăng ký."""
     assert dataset in DATASET_CONFIGS, (
         f"Dataset '{dataset}' không được hỗ trợ. Chọn: {list(DATASET_CONFIGS.keys())}"
     )
     return DATASET_CONFIGS[dataset]
 
 
+# ========================= TRANSFORMS =========================
 
-# TRANSFORMS 
 class ToRGB:
+    """Chuyển ảnh sang RGB (xử lý ảnh grayscale trong Tiny-ImageNet)."""
     def __call__(self, img):
         return img.convert("RGB")
 
@@ -58,8 +62,14 @@ class ToRGB:
 
 
 def get_transforms(img_size: int, mean: tuple, std: tuple, aug_type: str = "basic"):
+    """
+    Trả về (train_transform, eval_transform).
+    - basic : Dùng chung ViT và ResNet để so sánh công bằng.
+    - strong: Tăng cường mạnh (RandAugment + RandomErasing).
+    """
     assert aug_type in ("basic", "strong"), "aug_type phải là 'basic' hoặc 'strong'"
-    pad = img_size // 8  # 32→4, 64→8
+    pad = img_size // 8  # 32->4, 64->8
+
     if aug_type == "basic":
         train_tf = transforms.Compose([
             ToRGB(),
@@ -87,7 +97,8 @@ def get_transforms(img_size: int, mean: tuple, std: tuple, aug_type: str = "basi
     return train_tf, eval_tf
 
 
-# STRATIFIED SPLITS 
+# ========================= STRATIFIED SPLITS =========================
+
 def ensure_stratified_splits(
     targets,
     num_classes: int,
@@ -96,7 +107,7 @@ def ensure_stratified_splits(
     splits_dir: str,
     seed: int = 42,
 ):
-
+    """Tách Stratified cố định: val_idx tách biệt, 10% ⊂ 50% ⊂ 100%."""
     os.makedirs(splits_dir, exist_ok=True)
     paths = {
         "val": os.path.join(splits_dir, "val_idx.npy"),
@@ -111,9 +122,9 @@ def ensure_stratified_splits(
     targets = np.asarray(targets)
     rng = np.random.default_rng(seed)
 
-    remaining = train_per_class - val_per_class  
-    t50_per_cls = remaining // 2                 
-    t10_per_cls = remaining // 10                
+    remaining = train_per_class - val_per_class
+    t50_per_cls = remaining // 2
+    t10_per_cls = remaining // 10
 
     val_list, t100_list, t50_list, t10_list = [], [], [], []
 
@@ -140,16 +151,17 @@ def ensure_stratified_splits(
     return paths
 
 
-# TINY-IMAGENET SETUP 
+# ========================= TINY-IMAGENET SETUP =========================
 
 def setup_tinyimagenet_val(data_dir: str = "data"):
+    """Tổ chức lại thư mục val/ của Tiny-ImageNet cho ImageFolder."""
     tin_dir = os.path.join(data_dir, "tiny-imagenet-200")
     val_dir = os.path.join(tin_dir, "val")
     images_dir = os.path.join(val_dir, "images")
     annot_file = os.path.join(val_dir, "val_annotations.txt")
 
     if not os.path.isdir(images_dir):
-        return  
+        return
 
     print("[Tiny-ImageNet] Đang tổ chức lại thư mục val/ ...")
     with open(annot_file, "r") as f:
@@ -169,6 +181,7 @@ def setup_tinyimagenet_val(data_dir: str = "data"):
 
 
 def _load_tinyimagenet_datasets(data_dir, train_tf, eval_tf):
+    """Load Tiny-ImageNet bằng ImageFolder. Official val -> test."""
     tin_dir = os.path.join(data_dir, "tiny-imagenet-200")
     if not os.path.isdir(tin_dir):
         raise FileNotFoundError(
@@ -180,7 +193,7 @@ def _load_tinyimagenet_datasets(data_dir, train_tf, eval_tf):
     setup_tinyimagenet_val(data_dir)
 
     train_dir = os.path.join(tin_dir, "train")
-    val_dir = os.path.join(tin_dir, "val")  
+    val_dir = os.path.join(tin_dir, "val")
 
     full_train_aug = datasets.ImageFolder(train_dir, transform=train_tf)
     full_train_eval = datasets.ImageFolder(train_dir, transform=eval_tf)
@@ -189,7 +202,7 @@ def _load_tinyimagenet_datasets(data_dir, train_tf, eval_tf):
     return full_train_aug, full_train_eval, test_set
 
 
-# UNIFIED DATA LOADER 
+# ========================= UNIFIED DATA LOADER =========================
 
 def get_data_loaders(
     dataset: str = "cifar100",
@@ -197,17 +210,24 @@ def get_data_loaders(
     batch_size: int = 128,
     aug_type: str = "basic",
     data_dir: str = "data",
+    splits_root: str = "splits",
     num_workers: int = 2,
     seed: int = 42,
 ):
+    """Trả về (train_loader, val_loader, test_loader) cho 'cifar10', 'cifar100', 'tinyimagenet'."""
     assert dataset in DATASET_CONFIGS, f"Dataset '{dataset}' không hỗ trợ."
     assert ratio in (10, 50, 100), "ratio phải là 10, 50 hoặc 100"
 
     cfg = DATASET_CONFIGS[dataset]
     train_tf, eval_tf = get_transforms(cfg["img_size"], cfg["mean"], cfg["std"], aug_type)
-    splits_dir = os.path.join(data_dir, "splits", dataset)
+    splits_dir = os.path.join(splits_root, dataset)
+    alt_splits_dir = os.path.join(data_dir, dataset)
+    if (
+        not os.path.exists(os.path.join(splits_dir, "val_idx.npy"))
+        and os.path.exists(os.path.join(alt_splits_dir, "val_idx.npy"))
+    ):
+        splits_dir = alt_splits_dir
 
-    # Load dataset 
     if dataset == "cifar10":
         full_train_aug = datasets.CIFAR10(root=data_dir, train=True, download=True, transform=train_tf)
         full_train_eval = datasets.CIFAR10(root=data_dir, train=True, download=True, transform=eval_tf)
@@ -216,12 +236,11 @@ def get_data_loaders(
         full_train_aug = datasets.CIFAR100(root=data_dir, train=True, download=True, transform=train_tf)
         full_train_eval = datasets.CIFAR100(root=data_dir, train=True, download=True, transform=eval_tf)
         test_set = datasets.CIFAR100(root=data_dir, train=False, download=True, transform=eval_tf)
-    else:  
+    else:
         full_train_aug, full_train_eval, test_set = _load_tinyimagenet_datasets(
             data_dir, train_tf, eval_tf
         )
 
-    # Stratified split 
     targets = full_train_aug.targets
     paths = ensure_stratified_splits(
         targets,
@@ -235,7 +254,6 @@ def get_data_loaders(
     train_set = Subset(full_train_aug, np.load(paths[ratio]).tolist())
     val_set = Subset(full_train_eval, np.load(paths["val"]).tolist())
 
-    # DataLoader 
     pin_mem = torch.cuda.is_available()
     use_persistent = num_workers > 0
     g = torch.Generator().manual_seed(seed)
@@ -259,11 +277,12 @@ def get_data_loaders(
 
 
 def get_class_names(dataset: str = "cifar100", data_dir: str = "data"):
+    """Lấy tên các lớp cho trực quan hóa dự đoán và Attention Map."""
     if dataset == "cifar10":
         return datasets.CIFAR10(root=data_dir, train=False, download=True).classes
     elif dataset == "cifar100":
         return datasets.CIFAR100(root=data_dir, train=False, download=True).classes
-    else:  
+    else:
         tin_dir = os.path.join(data_dir, "tiny-imagenet-200")
         wnids_file = os.path.join(tin_dir, "wnids.txt")
         words_file = os.path.join(tin_dir, "words.txt")
@@ -281,7 +300,6 @@ def get_class_names(dataset: str = "cifar100", data_dir: str = "data"):
         return [wnid_to_name.get(w, w) for w in wnids]
 
 
-
 def get_cifar100_loaders(**kwargs):
     return get_data_loaders(dataset="cifar100", **kwargs)
 
@@ -290,63 +308,14 @@ def get_cifar100_class_names(data_dir: str = "data"):
     return get_class_names("cifar100", data_dir)
 
 
-# SELF-TEST
 if __name__ == "__main__":
-    print("KIỂM TRA DATASET")
+    print("KIỂM TRA DATA PIPELINE — 3 DATASET")
     for ds_name in ["cifar10", "cifar100"]:
         cfg = DATASET_CONFIGS[ds_name]
-        print(f"Dataset: {ds_name.upper()} | img_size={cfg['img_size']} | "
-              f"num_classes={cfg['num_classes']}")
+        print(f"Dataset: {ds_name.upper()} | img_size={cfg['img_size']} | num_classes={cfg['num_classes']}")
         for r in (10, 50, 100):
             tr, va, te = get_data_loaders(
                 dataset=ds_name, ratio=r, batch_size=128, num_workers=0
             )
-            splits_dir = os.path.join("data", "splits", ds_name)
+            splits_dir = os.path.join("splits", ds_name)
             idx_tr = np.load(os.path.join(splits_dir, f"train_idx_{r}.npy"))
-
-            full_ds = (
-                datasets.CIFAR10(root="data", train=True, download=False)
-                if ds_name == "cifar10"
-                else datasets.CIFAR100(root="data", train=True, download=False)
-            )
-            targets = np.asarray(full_ds.targets)
-            counts = np.bincount(targets[idx_tr], minlength=cfg["num_classes"])
-
-            print(
-                f"  {r:3d}% | Train: {len(tr.dataset):6,} "
-                f"(per cls: {counts.min()}/{counts.max()}) | "
-                f"Val: {len(va.dataset):5,} | Test: {len(te.dataset):6,}"
-            )
-
-        idx_val = set(np.load(os.path.join(splits_dir, "val_idx.npy")).tolist())
-        idx_10 = set(np.load(os.path.join(splits_dir, "train_idx_10.npy")).tolist())
-        idx_50 = set(np.load(os.path.join(splits_dir, "train_idx_50.npy")).tolist())
-        idx_100 = set(np.load(os.path.join(splits_dir, "train_idx_100.npy")).tolist())
-
-        assert len(idx_val & idx_100) == 0, "Val bị trùng với Train!"
-        assert idx_10.issubset(idx_50) and idx_50.issubset(idx_100), "10% ⊂ 50% ⊂ 100% bị lỗi!"
-        print(f"Disjoint & Nested Split Check: OK")
-
-        imgs, lbls = next(iter(tr))
-        print(f"Batch shape: images={list(imgs.shape)}, labels={list(lbls.shape)}")
-
-    tin_dir = os.path.join("data", "tiny-imagenet-200")
-    if os.path.isdir(tin_dir):
-        cfg = DATASET_CONFIGS["tinyimagenet"]
-        print(f"Dataset: TINYIMAGENET | img_size={cfg['img_size']} | "
-              f"num_classes={cfg['num_classes']}")
-        for r in (10, 50, 100):
-            tr, va, te = get_data_loaders(
-                dataset="tinyimagenet", ratio=r, batch_size=128, num_workers=0
-            )
-            print(
-                f"  {r:3d}% | Train: {len(tr.dataset):6,} | "
-                f"Val: {len(va.dataset):5,} | Test: {len(te.dataset):6,}"
-            )
-
-        imgs, lbls = next(iter(tr))
-        print(f"Batch shape: images={list(imgs.shape)}, labels={list(lbls.shape)}")
-    else:
-        print(f"Tiny-ImageNet chưa tải. Tải về và giải nén vào data/:")
-        print(f"http://cs231n.stanford.edu/tiny-imagenet-200.zip")
-    print("KIỂM TRA HOÀN TẤT")

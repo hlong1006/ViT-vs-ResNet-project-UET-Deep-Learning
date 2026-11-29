@@ -1,17 +1,5 @@
-# Raw datasets (heavy files - do not push to GitHub)
-data/*
-!data/splits/
-!data/splits/*/
-!data/splits/*/*.npy
-!data/splits/*.npy
-!data/cifar10/
-!data/cifar10/*.npy
-!data/cifar100/
-!data/cifar100/*.npy
-!data/tinyimagenet/
-!data/tinyimagenet/*.npy
-data/*.zip
-data/*.tar.gz
+# Raw datasets (heavy files - do not push to GitHub; split indices live in splits/)
+data/
 
 # Ignore all outputs (checkpoints, figures, logs, tables) except .gitkeep
 outputs/*

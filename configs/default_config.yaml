@@ -3,6 +3,7 @@ seed: 42
 # PATHS
 paths:
   data_dir: "data"
+  splits_dir: "splits"
   checkpoints_dir: "outputs/checkpoints"
   logs_dir: "outputs/logs"
   figures_dir: "outputs/figures"
