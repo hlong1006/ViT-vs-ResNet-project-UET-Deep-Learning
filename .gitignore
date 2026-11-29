@@ -11,16 +11,19 @@ data/*
 data/*.zip
 data/*.tar.gz
 
-# Heavy model checkpoints (share via Google Drive instead)
-outputs/checkpoints/*
-!outputs/checkpoints/.gitkeep
+# Ignore all outputs (checkpoints, figures, logs, tables) except .gitkeep
+outputs/*
+!outputs/checkpoints/
+!outputs/logs/
+!outputs/figures/
+!outputs/tables/
+outputs/*/*
+!outputs/*/.gitkeep
 *.pth
 *.pt
 
-# Keep logs, tables, and figures tracked on GitHub
-!outputs/logs/
-!outputs/tables/
-!outputs/figures/
+# Draft report PDF
+Deep_learning.pdf
 
 # Python / Jupyter / IDE / OS
 __pycache__/
