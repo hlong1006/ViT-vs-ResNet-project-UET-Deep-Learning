@@ -1,5 +1,8 @@
-# Raw datasets (heavy files - do not push to GitHub; split indices live in splits/)
-data/
+# Ignore all raw datasets in data/, keep ONLY data/splits/
+data/*
+!data/splits/
+!data/splits/*/
+!data/splits/*/*.npy
 
 # Ignore all outputs (checkpoints, figures, logs, tables) except .gitkeep
 outputs/*

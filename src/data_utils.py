@@ -210,7 +210,6 @@ def get_data_loaders(
     batch_size: int = 128,
     aug_type: str = "basic",
     data_dir: str = "data",
-    splits_root: str = "splits",
     num_workers: int = 2,
     seed: int = 42,
 ):
@@ -220,13 +219,7 @@ def get_data_loaders(
 
     cfg = DATASET_CONFIGS[dataset]
     train_tf, eval_tf = get_transforms(cfg["img_size"], cfg["mean"], cfg["std"], aug_type)
-    splits_dir = os.path.join(splits_root, dataset)
-    alt_splits_dir = os.path.join(data_dir, dataset)
-    if (
-        not os.path.exists(os.path.join(splits_dir, "val_idx.npy"))
-        and os.path.exists(os.path.join(alt_splits_dir, "val_idx.npy"))
-    ):
-        splits_dir = alt_splits_dir
+    splits_dir = os.path.join(data_dir, "splits", dataset)
 
     if dataset == "cifar10":
         full_train_aug = datasets.CIFAR10(root=data_dir, train=True, download=True, transform=train_tf)
@@ -317,5 +310,5 @@ if __name__ == "__main__":
             tr, va, te = get_data_loaders(
                 dataset=ds_name, ratio=r, batch_size=128, num_workers=0
             )
-            splits_dir = os.path.join("splits", ds_name)
+            splits_dir = os.path.join("data", "splits", ds_name)
             idx_tr = np.load(os.path.join(splits_dir, f"train_idx_{r}.npy"))
