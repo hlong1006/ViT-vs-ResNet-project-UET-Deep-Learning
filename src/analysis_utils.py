@@ -9,12 +9,9 @@ import matplotlib.pyplot as plt
 from src.data_utils import get_dataset_config
 
 
-# ========================= ViT ANALYSIS & VISUALIZATION =========================
-
+# ViT
 def load_vit_from_checkpoint(ckpt_path: str, device: torch.device):
-    """Nạp mô hình SmallViT từ checkpoint đã lưu kèm metadata kiến trúc."""
     from src.models.vit import SmallViT
-
     ckpt = torch.load(ckpt_path, map_location=device, weights_only=True)
     model = SmallViT(
         img_size=ckpt["img_size"],
@@ -70,7 +67,6 @@ def extract_predictions(model, images: torch.Tensor):
 
 
 def get_topk_predictions(probs_1d: torch.Tensor, class_names=None, k: int = 3):
-    """Trả về danh sách (tên_lớp, xác_suất_phần_trăm) cho Top-k dự đoán của 1 ảnh."""
     k = min(k, probs_1d.numel())
     top_probs, top_ids = torch.topk(probs_1d.detach().cpu(), k=k)
     results = []
@@ -82,7 +78,6 @@ def get_topk_predictions(probs_1d: torch.Tensor, class_names=None, k: int = 3):
 
 @torch.no_grad()
 def find_improved_sample(model_low, model_high, loader, device: torch.device, fallback_idx: int = 0):
-    """Tìm 1 ảnh trong batch đầu mà model_low (vd 10%) đoán sai nhưng model_high (vd 100%) đoán đúng."""
     images, labels = next(iter(loader))
     images_dev = images.to(device)
     _, _, preds_low, _ = extract_predictions(model_low, images_dev)
@@ -145,7 +140,6 @@ def compute_attention_rollout(
 
 
 def build_patch_distance_matrix(grid_size: int = 8, patch_size: int = 1, device="cpu") -> torch.Tensor:
-    """Ma trận khoảng cách Euclid giữa tâm các mảnh (patch_size=1 -> đơn vị mảnh; P -> đơn vị pixel)."""
     coords = torch.arange(grid_size, dtype=torch.float32, device=device) * patch_size + (patch_size / 2.0)
     yy, xx = torch.meshgrid(coords, coords, indexing="ij")
     pts = torch.stack([yy.reshape(-1), xx.reshape(-1)], dim=-1)
@@ -161,7 +155,6 @@ def compute_mean_attention_distance(
     patch_size: int = 1,
     max_batches: int = 10,
 ) -> np.ndarray:
-    """Tính khoảng cách chú ý trung bình shape (num_layers, num_heads)."""
     model.eval()
     dist_matrix = None
     accum_dist = None
@@ -201,6 +194,11 @@ def compute_pos_embed_similarity(model, num_prefix_tokens: int = 1) -> np.ndarra
     pe = model.pos_embed[0, num_prefix_tokens:].detach().cpu()  # (64, D)
     pe = F.normalize(pe, dim=-1)
     return (pe @ pe.T).numpy()  # (64, 64)
+
+
+
+
+
 
 
 # ========================= RESNET GRAD-CAM & INDUCTIVE BIAS =========================

@@ -145,30 +145,6 @@ def train_vit(
                 "val_top1": val_top1,
                 "val_top5": val_top5,
             }, save_ckpt_path)
-
-        if epoch % 10 == 0 or epoch == 1 or epoch == epochs:
-            print(
-                f"Epoch {epoch:03d}/{epochs} | Train Loss: {train_loss:.4f} | "
-                f"Val Top-1: {val_top1:.2f}% | Val Top-5: {val_top5:.2f}% | "
-                f"Best: {best_top1:.2f}% | {elapsed:.1f}s"
-            )
-
     return best_top1
 
 
-if __name__ == "__main__":
-    dummy_model = nn.Linear(16, 100)
-    opt = torch.optim.AdamW(make_param_groups(dummy_model), lr=1e-3)
-    sched = build_warmup_cosine_scheduler(opt, total_epochs=200, warmup_epochs=15)
-
-    lrs = []
-    for _ in range(200):
-        lrs.append(opt.param_groups[0]["lr"])
-        opt.step()
-        sched.step()
-
-    print(
-        f"LR epoch 1: {lrs[0]:.6f} | "
-        f"epoch 15 (peak): {lrs[14]:.6f} | "
-        f"epoch 200 (end): {lrs[-1]:.6f}"
-    )

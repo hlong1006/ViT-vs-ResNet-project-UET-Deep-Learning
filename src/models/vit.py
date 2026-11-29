@@ -7,16 +7,11 @@ class PatchEmbedding(nn.Module):
     # Cắt ảnh thành các patch không chồng lấn và chiếu lên không gian embed_dim
     def __init__(self, img_size: int = 32, patch_size: int = 4, in_channels: int = 3, embed_dim: int = 256):
         super().__init__()
-        assert img_size % patch_size == 0, f"img_size ({img_size}) phải chia hết cho patch_size ({patch_size})"
         self.img_size = img_size
         self.patch_size = patch_size
         self.grid_size = img_size // patch_size
         self.num_patches = self.grid_size ** 2
-
-        self.proj = nn.Conv2d(
-            in_channels, embed_dim,
-            kernel_size=patch_size, stride=patch_size
-        )
+        self.proj = nn.Conv2d(in_channels, embed_dim, kernel_size=patch_size, stride=patch_size)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         # (B, C, H, W) -> (B, D, H/P, W/P) -> (B, N, D)
@@ -26,14 +21,11 @@ class PatchEmbedding(nn.Module):
 
 
 class MultiHeadSelfAttention(nn.Module):
-    def __init__(self, embed_dim: int, num_heads: int, qkv_bias: bool = True,
-                 attn_drop: float = 0.0, proj_drop: float = 0.0):
+    def __init__(self, embed_dim: int, num_heads: int, qkv_bias: bool = True, attn_drop: float = 0.0, proj_drop: float = 0.0):
         super().__init__()
-        assert embed_dim % num_heads == 0, "embed_dim phải chia hết cho num_heads"
         self.num_heads = num_heads
         self.head_dim = embed_dim // num_heads
         self.scale = self.head_dim ** -0.5
-
         self.qkv = nn.Linear(embed_dim, embed_dim * 3, bias=qkv_bias)
         self.attn_drop = nn.Dropout(attn_drop)
         self.proj = nn.Linear(embed_dim, embed_dim)
@@ -43,10 +35,8 @@ class MultiHeadSelfAttention(nn.Module):
         B, N, C = x.shape
         qkv = self.qkv(x).reshape(B, N, 3, self.num_heads, self.head_dim).permute(2, 0, 3, 1, 4)
         q, k, v = qkv.unbind(0)
-
         attn_scores = (q @ k.transpose(-2, -1)) * self.scale
         attn_weights = attn_scores.softmax(dim=-1)
-
         attn = self.attn_drop(attn_weights)
         out = (attn @ v).transpose(1, 2).reshape(B, N, C)
         out = self.proj_drop(self.proj(out))
@@ -70,14 +60,10 @@ class MLP(nn.Module):
 
 
 class TransformerEncoderBlock(nn.Module):
-    def __init__(self, embed_dim: int, num_heads: int, mlp_ratio: float = 4.0,
-                 qkv_bias: bool = True, drop: float = 0.1, attn_drop: float = 0.0):
+    def __init__(self, embed_dim: int, num_heads: int, mlp_ratio: float = 4.0, qkv_bias: bool = True, drop: float = 0.1, attn_drop: float = 0.0):
         super().__init__()
         self.norm1 = nn.LayerNorm(embed_dim)
-        self.attn = MultiHeadSelfAttention(
-            embed_dim, num_heads, qkv_bias=qkv_bias,
-            attn_drop=attn_drop, proj_drop=drop
-        )
+        self.attn = MultiHeadSelfAttention(embed_dim, num_heads, qkv_bias=qkv_bias, attn_drop=attn_drop, proj_drop=drop)
         self.norm2 = nn.LayerNorm(embed_dim)
         self.mlp = MLP(embed_dim, int(embed_dim * mlp_ratio), drop=drop)
 
@@ -106,7 +92,6 @@ class SmallViT(nn.Module):
         super().__init__()
         self.num_classes = num_classes
         self.embed_dim = embed_dim
-
         self.patch_embed = PatchEmbedding(img_size, patch_size, in_channels, embed_dim)
         num_patches = self.patch_embed.num_patches
 
@@ -114,7 +99,6 @@ class SmallViT(nn.Module):
         self.cls_token = nn.Parameter(torch.zeros(1, 1, embed_dim))
         self.pos_embed = nn.Parameter(torch.zeros(1, num_patches + 1, embed_dim))
         self.pos_drop = nn.Dropout(p=drop_rate)
-
         self.blocks = nn.ModuleList([
             TransformerEncoderBlock(
                 embed_dim=embed_dim,
@@ -126,10 +110,8 @@ class SmallViT(nn.Module):
             )
             for _ in range(depth)
         ])
-
         self.norm = nn.LayerNorm(embed_dim)
         self.head = nn.Linear(embed_dim, num_classes)
-
         self._init_weights()
 
     def _init_weights(self):
@@ -151,16 +133,13 @@ class SmallViT(nn.Module):
         cls_tokens = self.cls_token.expand(B, -1, -1)
         x = torch.cat((cls_tokens, x), dim=1)  # (B, 65, D)
         x = self.pos_drop(x + self.pos_embed)
-
         attn_list = []
         for blk in self.blocks:
             x, attn_weights = blk(x)
             if return_attn:
                 attn_list.append(attn_weights)
-
         x = self.norm(x)
         logits = self.head(x[:, 0])
-
         if return_attn:
             return logits, attn_list
         return logits
@@ -179,14 +158,3 @@ def count_parameters(model: nn.Module) -> int:
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
 
-if __name__ == "__main__":
-    model = SmallViT()  
-    x = torch.randn(4, 3, 32, 32)
-
-    logits, attns = model(x, return_attn=True)
-    preds, probs = model.predict_proba(x)
-
-    print(f"Params      : {count_parameters(model):,} (~{count_parameters(model)/1e6:.2f}M)")
-    print(f"Logits shape: {logits.shape}")
-    print(f"Num layers  : {len(attns)}, Attn shape/layer: {attns[0].shape}")
-    print(f"Preds       : {preds.tolist()}, Prob sum: {probs[0].sum().item():.4f}")

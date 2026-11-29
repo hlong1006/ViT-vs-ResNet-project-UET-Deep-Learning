@@ -32,8 +32,6 @@ PRESETS = {
 class ConvPatchEmbedding(nn.Module):
     def __init__(self, img_size: int = 32, patch_size: int = 4, in_channels: int = 3, embed_dim: int = 256):
         super().__init__()
-        assert img_size % patch_size == 0, f"img_size ({img_size}) phải chia hết cho patch_size ({patch_size})"
-        assert patch_size in (2, 4, 8), f"ConvPatchEmbedding chỉ hỗ trợ patch_size in (2, 4, 8), nhận {patch_size}"
         self.img_size = img_size
         self.patch_size = patch_size
         self.grid_size = img_size // patch_size
@@ -117,7 +115,7 @@ def get_default_patch_size(img_size: int) -> int:
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Ablation Runner kế thừa SmallViT")
+    parser = argparse.ArgumentParser(description="Ablation SmallViT")
     parser.add_argument("--dataset", type=str, choices=SUPPORTED_DATASETS, default="cifar100")
     parser.add_argument("--ratio", type=int, choices=[10, 50, 100], default=100)
     parser.add_argument("--preset", type=str, choices=list(PRESETS.keys()), default=None)
@@ -138,7 +136,7 @@ def parse_args():
     parser.add_argument("--num_heads", type=int, default=None)
     parser.add_argument("--no_pos_embed", action="store_true")
 
-    parser.add_argument("--out_dir", type=str, default="outputs/ablation")
+    parser.add_argument("--out_dir", type=str, default="outputs")
     parser.add_argument("--tag", type=str, default="")
     return parser.parse_args()
 
@@ -193,13 +191,6 @@ def main():
     model = AblationViT(img_size=img_size, num_classes=num_classes, **cfg)
     n_params = count_parameters(model)
 
-    print(
-        f"\n>>> Start Ablation: {tag.upper()} | {args.dataset.upper()} ({args.ratio}%) | "
-        f"P={cfg['patch_size']} | L={cfg['depth']}, D={cfg['embed_dim']}, H={cfg['num_heads']} | "
-        f"conv_stem={cfg['use_conv_stem']} | pos_embed={cfg['use_pos_embed']}\n"
-        f"Params: {n_params:,} | Epochs: {epochs} | Device: {device}\n"
-    )
-
     best_val_top1 = train_vit(
         model=model, train_loader=train_loader, val_loader=val_loader,
         save_ckpt_path=save_ckpt, save_log_path=save_log, device=device,
@@ -224,11 +215,6 @@ def main():
     })
     torch.save(best_ckpt, save_ckpt)
 
-    print(
-        f"\n>>> Finished Ablation [{tag}] | Params: {n_params/1e6:.2f}M | "
-        f"Best Epoch: {best_ckpt['epoch']} | Best Val: {best_val_top1:.2f}% | "
-        f"TEST Top-1: {test_top1:.2f}% | Top-5: {test_top5:.2f}%"
-    )
 
 
 if __name__ == "__main__":

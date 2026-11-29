@@ -32,13 +32,12 @@ def get_patch_size(img_size: int) -> int:
         return 8
     else:
         ps = img_size // 8
-        assert img_size % ps == 0, f"Không thể tạo grid 8x8 từ img_size={img_size}"
         return ps
 
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="Training runner Vanilla ViT trên CIFAR-10 / CIFAR-100 / Tiny-ImageNet"
+        description="Training SmallViT trên CIFAR-10 / CIFAR-100 / Tiny-ImageNet"
     )
     parser.add_argument(
         "--dataset", type=str, choices=SUPPORTED_DATASETS, required=True,
@@ -57,7 +56,7 @@ def parse_args():
     parser.add_argument("--num_workers", type=int, default=2)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--dummy", action="store_true",
-                        help="Chạy nhanh 2 epoch để tạo checkpoint nháp")
+                        help="Chạy nhanh 2 epoch")
     return parser.parse_args()
 
 
@@ -103,17 +102,6 @@ def main():
     save_ckpt = f"outputs/checkpoints/vit_{args.dataset}_{args.ratio}_{suffix}.pth"
     save_log = f"outputs/logs/vit_{args.dataset}_{args.ratio}_{suffix}_log.csv"
 
-    print(
-        f"\n>>> Start Training: VIT | "
-        f"{args.dataset.upper()} ({args.ratio}%) | "
-        f"img_size={img_size} | patch_size={patch_size} | "
-        f"num_classes={num_classes}\n"
-        f"    Train: {len(train_loader.dataset):,} | "
-        f"Val: {len(val_loader.dataset):,} | "
-        f"Test: {len(test_loader.dataset):,} | "
-        f"Params: {count_parameters(model):,} | "
-        f"Epochs: {epochs} | Device: {device}\n"
-    )
 
     # Train & lưu checkpoint tốt nhất theo val_loader
     best_val_top1 = train_vit(
@@ -150,12 +138,6 @@ def main():
     })
     torch.save(best_ckpt, save_ckpt)
 
-    print(
-        f"\n>>> Finished VIT | {args.dataset.upper()} ({args.ratio}%) | "
-        f"Best Epoch: {best_ckpt['epoch']} | "
-        f"Best Val Top-1: {best_val_top1:.2f}% | "
-        f"FINAL TEST Top-1: {test_top1:.2f}% | Top-5: {test_top5:.2f}%"
-    )
 
 
 if __name__ == "__main__":
