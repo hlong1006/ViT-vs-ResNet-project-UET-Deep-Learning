@@ -189,11 +189,7 @@ def compute_mean_attention_distance(
     return (accum_dist / max(1, total_samples)).cpu().numpy()
 
 
-@torch.no_grad()
-def compute_pos_embed_similarity(model, num_prefix_tokens: int = 1) -> np.ndarray:
-    pe = model.pos_embed[0, num_prefix_tokens:].detach().cpu()  # (64, D)
-    pe = F.normalize(pe, dim=-1)
-    return (pe @ pe.T).numpy()  # (64, 64)
+
 
 
 

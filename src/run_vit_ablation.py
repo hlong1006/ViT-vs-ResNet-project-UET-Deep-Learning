@@ -20,11 +20,12 @@ from src.vit_trainer import train_vit, evaluate
 SUPPORTED_DATASETS = ["cifar10", "cifar100", "tinyimagenet"]
 
 PRESETS = {
-    "conv_stem":    {"use_conv_stem": True,  "patch_size": 4, "depth": 12, "embed_dim": 256, "num_heads": 8},
-    "ps2":          {"use_conv_stem": False, "patch_size": 2, "depth": 12, "embed_dim": 256, "num_heads": 8},
-    "ps8":          {"use_conv_stem": False, "patch_size": 8, "depth": 12, "embed_dim": 256, "num_heads": 8},
-    "shallow_wide": {"use_conv_stem": False, "patch_size": 4, "depth": 8,  "embed_dim": 320, "num_heads": 8},
-    "deep_narrow":  {"use_conv_stem": False, "patch_size": 4, "depth": 16, "embed_dim": 224, "num_heads": 8},
+    "no_pos":       {"use_pos_embed": False, "use_conv_stem": False, "patch_size": 4, "depth": 12, "embed_dim": 256, "num_heads": 8},
+    "conv_stem":    {"use_pos_embed": True,  "use_conv_stem": True,  "patch_size": 4, "depth": 12, "embed_dim": 256, "num_heads": 8},
+    "ps2":          {"use_pos_embed": True,  "use_conv_stem": False, "patch_size": 2, "depth": 12, "embed_dim": 256, "num_heads": 8},
+    "ps8":          {"use_pos_embed": True,  "use_conv_stem": False, "patch_size": 8, "depth": 12, "embed_dim": 256, "num_heads": 8},
+    "shallow_wide": {"use_pos_embed": True,  "use_conv_stem": False, "patch_size": 4, "depth": 8,  "embed_dim": 320, "num_heads": 8},
+    "deep_narrow":  {"use_pos_embed": True,  "use_conv_stem": False, "patch_size": 4, "depth": 16, "embed_dim": 224, "num_heads": 8},
 }
 
 
@@ -142,16 +143,24 @@ def parse_args():
 
 
 def resolve_config(args, default_ps: int):
-    cfg = {"use_conv_stem": False, "patch_size": default_ps, "depth": 12, "embed_dim": 256, "num_heads": 8}
+    cfg = {
+        "use_pos_embed": True,
+        "use_conv_stem": False,
+        "patch_size": default_ps,
+        "depth": 12,
+        "embed_dim": 256,
+        "num_heads": 8,
+    }
     if args.preset is not None:
         cfg.update(PRESETS[args.preset])
     if args.conv_stem:
         cfg["use_conv_stem"] = True
+    if args.no_pos_embed:
+        cfg["use_pos_embed"] = False
     for k in ("patch_size", "depth", "embed_dim", "num_heads"):
         val = getattr(args, k)
         if val is not None:
             cfg[k] = val
-    cfg["use_pos_embed"] = not args.no_pos_embed
 
     if args.tag.strip():
         tag = args.tag.strip()
