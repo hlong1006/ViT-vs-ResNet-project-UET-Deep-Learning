@@ -1,0 +1,72 @@
+# Datasets, including saved train/validation split indices
+/data/
+/datasets/
+*.npy
+*.npz
+
+# Downloaded dataset archives
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+/cifar-10-python.tar/
+
+# Trained models and experiment artifacts (keep source code in src/models/)
+/[Mm]odel*/
+/DeiT/
+/Swin/
+/checkpoints/
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.onnx
+*.h5
+*.hdf5
+*.pkl
+
+# Jupyter notebooks
+/notebooks/
+*.ipynb
+.ipynb_checkpoints/
+
+# Ignore all outputs (checkpoints, figures, logs, tables) except .gitkeep
+outputs/*
+!outputs/checkpoints/
+!outputs/logs/
+!outputs/figures/
+!outputs/tables/
+outputs/*/*
+!outputs/*/.gitkeep
+
+# Local report sources and PDF
+/Deep_learning/
+/Deep_learning.pdf
+
+# LaTeX build artifacts; keep .tex, .bib and figure assets
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+*.toc
+*.out
+/Deep_learning/**/*.log
+
+# Local environments and secrets
+.venv/
+venv/
+env/
+.env
+.env.*
+!.env.example
+
+# Python / Jupyter / IDE / OS
+__pycache__/
+*.py[cod]
+*$py.class
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
