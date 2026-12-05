@@ -7,7 +7,7 @@ import torch
 import torch.nn as nn
 
 CUR_DIR = os.path.dirname(os.path.abspath(__file__))
-PARENT_DIR = os.path.dirname(os.path.dirname(CUR_DIR))
+PARENT_DIR = os.path.dirname(CUR_DIR)
 for p in (PARENT_DIR, CUR_DIR):
     if p not in sys.path:
         sys.path.insert(0, p)

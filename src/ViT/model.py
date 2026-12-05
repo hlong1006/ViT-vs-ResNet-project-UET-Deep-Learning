@@ -32,7 +32,7 @@ class MultiHeadSelfAttention(nn.Module):
         self.proj_drop = nn.Dropout(proj_drop)
 
     def forward(self, x: torch.Tensor):
-        B, N, C = x.shape
+        B, N, C = x.shape 
 
         # (B, N, C) -> (B, N, 3*C) -> (B, N, 3, num_heads, head_dim) -> (3, B, num_heads, N, head_dim)
         qkv = self.qkv(x).reshape(B, N, 3, self.num_heads, self.head_dim).permute(2, 0, 3, 1, 4)
@@ -67,7 +67,7 @@ class TransformerEncoderBlock(nn.Module):
     # Transformer Encoder theo kiến trúc Pre-Norm
     def __init__(self, embed_dim: int, num_heads: int, mlp_ratio: float = 4.0, qkv_bias: bool = True, drop: float = 0.1, attn_drop: float = 0.0):
         super().__init__()
-        self.norm1 = nn.LayerNorm(embed_dim)
+        self.norm1 = nn.LayerNorm(embed_dim) 
         self.attn = MultiHeadSelfAttention(embed_dim, num_heads, qkv_bias=qkv_bias, attn_drop=attn_drop, proj_drop=drop)
         self.norm2 = nn.LayerNorm(embed_dim)
         self.mlp = MLP(embed_dim, int(embed_dim * mlp_ratio), drop=drop)
@@ -105,10 +105,10 @@ class SmallViT(nn.Module):
         self.patch_embed = PatchEmbedding(img_size, patch_size, in_channels, embed_dim)
         num_patches = self.patch_embed.num_patches
 
-        # [CLS] token
+        # [CLS] token 
         self.cls_token = nn.Parameter(torch.zeros(1, 1, embed_dim))
 
-        # Positional Embedding
+        # Positional Embedding 
         self.pos_embed = nn.Parameter(torch.zeros(1, num_patches + 1, embed_dim))
         self.pos_drop = nn.Dropout(p=drop_rate)
 
@@ -138,12 +138,12 @@ class SmallViT(nn.Module):
                 if m.bias is not None:
                     nn.init.zeros_(m.bias)
             elif isinstance(m, nn.LayerNorm):
-                nn.init.ones_(m.weight)
-                nn.init.zeros_(m.bias)
+                nn.init.ones_(m.weight) 
+                nn.init.zeros_(m.bias) 
 
     def forward(self, x: torch.Tensor, return_attn: bool = False):
         B = x.shape[0]
-        x = self.patch_embed(x)  # (B, C, H, W) -> (B, num_patches, D)
+        x = self.patch_embed(x)  # (B, C, H, W) -> (B, num_patches, D) 
 
         cls_tokens = self.cls_token.expand(B, -1, -1) # (1, 1, D) -> (B, 1, D)
         x = torch.cat((cls_tokens, x), dim=1)  # (B, num_patches + 1, D)
