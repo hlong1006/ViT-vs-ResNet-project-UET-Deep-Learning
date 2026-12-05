@@ -7,7 +7,7 @@ import math
 import torch
 from torch import nn
 from torch.nn import functional as F
-from src.models.vit import SmallViT, MultiHeadSelfAttention
+from src.ViT.model import SmallViT, MultiHeadSelfAttention
 
 VARIANTS = ("vit_baseline", "vit_nopos", "vit_spt", "vit_lsa", "vit_spt_lsa")
 

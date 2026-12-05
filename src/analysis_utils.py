@@ -11,7 +11,7 @@ from src.data_utils import get_dataset_config
 
 # ViT
 def load_vit_from_checkpoint(ckpt_path: str, device: torch.device):
-    from src.models.vit import SmallViT
+    from src.ViT.model import SmallViT
     ckpt = torch.load(ckpt_path, map_location=device, weights_only=True)
     model = SmallViT(
         img_size=ckpt["img_size"],

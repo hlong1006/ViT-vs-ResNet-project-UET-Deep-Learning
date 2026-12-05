@@ -8,12 +8,12 @@ import matplotlib.pyplot as plt
 import torch
 import torch.nn.functional as F
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from src.data_utils import get_data_loaders, get_dataset_config, get_class_names
-from src.models import build_model
+from src.ResNet.model import build_cifar_resnet18_10m
 from src.analysis_utils import ResNetGradCAM
 
 
@@ -31,7 +31,7 @@ def run_error_analysis_and_examples(dataset: str = "cifar100", ratio: int = 100)
     )
     class_names = get_class_names(dataset, "data")
 
-    model = build_model("resnet", num_classes=num_classes, base_width=60).to(device)
+    model = build_cifar_resnet18_10m(num_classes=num_classes, base_width=60).to(device)
     ckpt_path = f"outputs/checkpoints/resnet_{dataset}_{ratio}_best.pth"
     ckpt = torch.load(ckpt_path, map_location=device, weights_only=True)
     model.load_state_dict(ckpt["model_state_dict"])

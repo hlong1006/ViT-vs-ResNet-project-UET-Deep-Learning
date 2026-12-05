@@ -11,11 +11,11 @@ import torch
 from torch.nn import functional as F
 
 from src.data_utils import get_data_loaders, get_dataset_config
-from src.models.deit import SmallDeiT
-from src.models.resnet import build_cifar_resnet18_10m
-from src.models.swin import build_small_swin
-from src.models.vit_locality import LocalityViT, VARIANTS
-from src.vit_trainer import build_warmup_cosine_scheduler, evaluate
+from src.DeiT.model import SmallDeiT
+from src.ResNet.model import build_cifar_resnet18_10m
+from src.Swin.model import build_small_swin
+from src.ViT.locality import LocalityViT, VARIANTS
+from src.ViT.trainer import build_warmup_cosine_scheduler, evaluate
 
 
 def build_model(model_name, dataset):

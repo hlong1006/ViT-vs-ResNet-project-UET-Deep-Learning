@@ -5,7 +5,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from src.vit_trainer import evaluate
+from src.ViT.trainer import evaluate
 
 
 def train_resnet(

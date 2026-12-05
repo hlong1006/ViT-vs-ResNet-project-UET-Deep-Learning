@@ -5,13 +5,13 @@ import sys
 import numpy as np
 import torch
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from src.data_utils import get_data_loaders, get_dataset_config
-from src.models.vit import SmallViT, count_parameters
-from src.vit_trainer import train_vit, evaluate
+from src.ViT.model import SmallViT, count_parameters
+from src.ViT.trainer import train_vit, evaluate
 
 
 SUPPORTED_DATASETS = ["cifar10", "cifar100", "tinyimagenet"]

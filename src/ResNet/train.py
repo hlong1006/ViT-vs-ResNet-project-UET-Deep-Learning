@@ -6,14 +6,14 @@ import numpy as np
 import pandas as pd
 import torch
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from src.data_utils import DATASET_CONFIGS, get_data_loaders, get_dataset_config
-from src.models.resnet import build_cifar_resnet18_10m, count_parameters
-from src.resnet_trainer import train_resnet
-from src.vit_trainer import evaluate
+from src.ResNet.model import build_cifar_resnet18_10m, count_parameters
+from src.ResNet.trainer import train_resnet
+from src.ViT.trainer import evaluate
 
 ALL_DATASETS = list(DATASET_CONFIGS.keys())  # ["cifar10", "cifar100", "tinyimagenet"]
 ALL_RATIOS = [10, 50, 100]
