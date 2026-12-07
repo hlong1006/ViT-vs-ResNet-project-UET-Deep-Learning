@@ -1,9 +1,7 @@
 import argparse
 import os
-import random
 import sys
 import time
-import numpy as np
 import pandas as pd
 import torch
 
@@ -13,6 +11,7 @@ if PROJECT_ROOT not in sys.path:
 
 from src.data_utils import get_data_loaders, get_dataset_config
 from src.ResNet.model import build_cifar_resnet18_10m, count_parameters
+from src.ResNet.train import seed_everything
 from src.ResNet.trainer import train_resnet
 from src.ViT.trainer import evaluate
 
@@ -74,14 +73,6 @@ ABLATION_EXPERIMENTS = {
 }
 
 
-def seed_everything(seed: int = 42):
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
-    torch.backends.cudnn.benchmark = True
-
-
 def parse_args():
     parser = argparse.ArgumentParser(
         description="Ablation Study cho ResNet: Convolutional Stem & Model Depth/Width"
@@ -113,7 +104,6 @@ def parse_args():
 
 
 def load_baseline_row(dataset: str, ratio: int, device: torch.device):
-    """Đọc kết quả baseline ResNet-18 (W=60, stem='cifar') đã train sẵn nếu có."""
     ckpt_path = f"outputs/checkpoints/resnet_{dataset}_{ratio}_best.pth"
     if not os.path.exists(ckpt_path):
         return None
@@ -157,11 +147,7 @@ def main():
     base_row = load_baseline_row(args.dataset, args.ratio, device)
     if base_row is not None:
         rows.append(base_row)
-        print(
-            f"[Baseline có sẵn] {base_row['name']} | "
-            f"Val Top-1: {base_row['best_val_top1']:.2f}% | "
-            f"Test Top-1: {base_row['test_top1']:.2f}%"
-        )
+        print(f"Baseline: {base_row['name']} | val={base_row['best_val_top1']:.2f}% | test={base_row['test_top1']:.2f}%")
 
     for exp in exp_list:
         seed_everything(args.seed)
@@ -191,11 +177,7 @@ def main():
             else None
         )
 
-        print(
-            f"\n>>> Ablation [{exp['group']}]: {exp['name']} ({exp['desc']}) | "
-            f"{args.dataset.upper()} ({args.ratio}%) | Params: {n_params:,} ({n_params/1e6:.2f}M) | "
-            f"Epochs: {epochs} | Device: {device}\n"
-        )
+        print(f"\n[{exp['group']}] {exp['name']} | {args.dataset} ({args.ratio}%) | params={n_params/1e6:.2f}M")
 
         t_start = time.time()
         best_val_top1 = train_resnet(
@@ -222,11 +204,7 @@ def main():
         best_ckpt["test_top5"] = round(test_top5, 2)
         torch.save(best_ckpt, save_ckpt)
 
-        print(
-            f">>> Done {exp['name']} | Best Epoch: {best_ckpt['epoch']} | "
-            f"Val Top-1: {best_val_top1:.2f}% | FINAL TEST Top-1: {test_top1:.2f}% | "
-            f"Top-5: {test_top5:.2f}% | Time: {train_min} min"
-        )
+        print(f"Done {exp['name']} | val={best_val_top1:.2f}% | test={test_top1:.2f}% | {train_min} min")
 
         rows.append({
             "group": exp["group"],
@@ -246,7 +224,7 @@ def main():
         })
 
     df = pd.DataFrame(rows)
-    print("\n=== TỔNG KẾT ABLATION RESNET ===")
+    print("\n--- ResNet Ablation ---")
     print(df[["group", "name", "params", "best_val_top1", "test_top1", "test_top5", "train_min"]].to_string(index=False))
 
     if not args.dummy:
@@ -257,7 +235,7 @@ def main():
             df = pd.concat([old_df, df], ignore_index=True)
             df = df.drop_duplicates(subset=["name", "dataset", "ratio"], keep="last")
         df.to_csv(out_csv, index=False)
-        print(f"\nĐã lưu bảng ablation tại: {out_csv}")
+        print(f"Saved: {out_csv}")
 
 
 if __name__ == "__main__":

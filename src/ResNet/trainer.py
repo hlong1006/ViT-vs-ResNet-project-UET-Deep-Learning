@@ -3,7 +3,6 @@ import os
 import time
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
 
 from src.ViT.trainer import evaluate
 
@@ -24,17 +23,9 @@ def train_resnet(
     use_amp: bool = True,
     resume_last_path: str = None,
 ):
-    """
-    Huấn luyện CIFAR-ResNet18 theo chuẩn chung của nhóm:
-    - Chọn best.pth dựa trên val_loader (tuyệt đối không dùng test_loader khi train).
-    - Lưu checkpoint tương thích với run_vit_deit.py ('model_state_dict').
-    - Ghi log CSV theo từng epoch vào outputs/logs/.
-    """
     for path in (save_ckpt_path, save_log_path, resume_last_path):
-        if path:
-            d = os.path.dirname(path)
-            if d:
-                os.makedirs(d, exist_ok=True)
+        if path and os.path.dirname(path):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
 
     model.to(device)
     amp_enabled = use_amp and (device.type == "cuda")
@@ -63,7 +54,7 @@ def train_resnet(
         scheduler.load_state_dict(ckpt["scheduler"])
         best_top1 = ckpt["best_top1"]
         start_epoch = ckpt["epoch"] + 1
-        print(f"[Resume] Tiếp tục từ epoch {start_epoch} (Best Val Top-1: {best_top1:.2f}%)")
+        print(f"Resumed from epoch {start_epoch} (best val={best_top1:.2f}%)")
     else:
         with open(save_log_path, "w", newline="") as f:
             csv.DictWriter(f, fieldnames=fieldnames).writeheader()
@@ -127,11 +118,10 @@ def train_resnet(
                 "best_top1": best_top1,
             }, resume_last_path)
 
-        if epoch % 10 == 0 or epoch == 1 or epoch == epochs:
+        if epoch % 10 == 0 or epoch in (1, epochs):
             print(
-                f"Epoch {epoch:03d}/{epochs} | Train Loss: {train_loss:.4f} Acc: {train_acc:.2f}% | "
-                f"Val Top-1: {val_top1:.2f}% | Val Top-5: {val_top5:.2f}% | "
-                f"Best: {best_top1:.2f}% | {elapsed:.1f}s"
+                f"Epoch {epoch:03d}/{epochs} | loss={train_loss:.4f} acc={train_acc:.2f}% | "
+                f"val={val_top1:.2f}% (best={best_top1:.2f}%) | {elapsed:.1f}s"
             )
 
     return best_top1

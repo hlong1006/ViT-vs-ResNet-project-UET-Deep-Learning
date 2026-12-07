@@ -1,3 +1,4 @@
+import argparse
 import os
 import sys
 from collections import Counter
@@ -14,7 +15,12 @@ if PROJECT_ROOT not in sys.path:
 
 from src.data_utils import get_data_loaders, get_dataset_config, get_class_names
 from src.ResNet.model import build_cifar_resnet18_10m
-from src.analysis_utils import ResNetGradCAM
+from src.analysis_utils import (
+    ResNetGradCAM,
+    shift_images,
+    shuffle_patches,
+    visualize_resnet_gradcam,
+)
 
 
 def run_error_analysis_and_examples(dataset: str = "cifar100", ratio: int = 100):
@@ -241,7 +247,180 @@ def plot_ablation_chart():
     print(f"Saved: {out_fig}")
 
 
+def plot_learning_curves():
+    """Vẽ Val Top-1 qua 60 epoch cho 3 bộ dữ liệu."""
+    datasets = ["cifar10", "cifar100", "tinyimagenet"]
+    ds_titles = {"cifar10": "CIFAR-10", "cifar100": "CIFAR-100", "tinyimagenet": "Tiny-ImageNet"}
+    ratios = [10, 50, 100]
+    ratio_colors = {10: "#E53E3E", 50: "#DD6B20", 100: "#2B6CB0"}
+
+    fig, axes = plt.subplots(3, 1, figsize=(5.4, 7.6), sharex=True, facecolor="white")
+    for ax, ds in zip(axes, datasets):
+        for r in ratios:
+            log_path = f"outputs/logs/resnet_{ds}_{r}_best_log.csv"
+            if os.path.exists(log_path):
+                df = pd.read_csv(log_path)
+                ax.plot(
+                    df["epoch"], df["val_top1"], linewidth=2.0, color=ratio_colors[r],
+                    label=f"{r}% (Best: {df['val_top1'].max():.1f}%)"
+                )
+        ax.set_title(ds_titles[ds], fontsize=11, fontweight="bold")
+        ax.set_ylabel("Val Top-1 (%)")
+        ax.grid(True, alpha=0.3)
+        ax.legend(fontsize=8.5, loc="lower right")
+
+    axes[-1].set_xlabel("Epoch")
+    plt.tight_layout()
+    os.makedirs("outputs/figures", exist_ok=True)
+    out_fig = "outputs/figures/resnet_learning_curves.png"
+    plt.savefig(out_fig, dpi=300, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    print(f"Saved: {out_fig}")
+
+
+def run_gradcam_3datasets():
+    """Vẽ Grad-CAM Layer 3 & Layer 4 cho 5 ảnh mẫu trên cả 3 dataset."""
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    for ds in ["cifar10", "cifar100", "tinyimagenet"]:
+        cfg = get_dataset_config(ds)
+        _, _, test_loader = get_data_loaders(
+            dataset=ds, ratio=100, batch_size=128, aug_type="basic",
+            data_dir="data", num_workers=0, seed=42
+        )
+        class_names = get_class_names(ds, "data")
+
+        model = build_cifar_resnet18_10m(num_classes=cfg["num_classes"], base_width=60).to(device)
+        ckpt = torch.load(f"outputs/checkpoints/resnet_{ds}_100_best.pth", map_location=device, weights_only=True)
+        model.load_state_dict(ckpt["model_state_dict"])
+        model.eval()
+
+        sample_imgs, sample_labels = next(iter(test_loader))
+        out_fig = f"outputs/figures/resnet_{ds}_100_gradcam.png"
+        fig = visualize_resnet_gradcam(
+            model, sample_imgs[:5].to(device), sample_labels[:5], class_names,
+            dataset=ds, save_path=out_fig
+        )
+        plt.close(fig)
+        print(f"Saved: {out_fig}")
+
+
+@torch.no_grad()
+def run_inductive_bias_analysis():
+    """Đánh giá Translation Invariance & Locality Sensitivity trên 3 bộ dữ liệu và vẽ biểu đồ."""
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    datasets = ["cifar10", "cifar100", "tinyimagenet"]
+    ds_labels = {"cifar10": "CIFAR-10", "cifar100": "CIFAR-100", "tinyimagenet": "Tiny-ImageNet"}
+
+    trans_rows, loc_rows = [], []
+    batch_size = 256
+
+    for ds in datasets:
+        cfg = get_dataset_config(ds)
+        _, _, test_loader = get_data_loaders(
+            dataset=ds, ratio=100, batch_size=512, aug_type="basic",
+            data_dir="data", num_workers=0, seed=42
+        )
+        all_imgs, all_labels = [], []
+        for x, y in test_loader:
+            all_imgs.append(x)
+            all_labels.append(y)
+        imgs_cpu = torch.cat(all_imgs)
+        labels_cpu = torch.cat(all_labels)
+
+        model = build_cifar_resnet18_10m(num_classes=cfg["num_classes"], base_width=60).to(device)
+        ckpt = torch.load(f"outputs/checkpoints/resnet_{ds}_100_best.pth", map_location=device, weights_only=True)
+        model.load_state_dict(ckpt["model_state_dict"])
+        model.eval()
+
+        base_preds = torch.cat([
+            model(imgs_cpu[i:i + batch_size].to(device)).argmax(dim=1).cpu()
+            for i in range(0, len(imgs_cpu), batch_size)
+        ])
+
+        for s in (0, 1, 2, 4, 6):
+            preds = torch.cat([
+                model(shift_images(imgs_cpu[i:i + batch_size].to(device), dx=s, dy=s)).argmax(dim=1).cpu()
+                for i in range(0, len(imgs_cpu), batch_size)
+            ])
+            trans_rows.append({
+                "dataset": ds,
+                "shift_px": s,
+                "top1_acc": round(100.0 * (preds == labels_cpu).float().mean().item(), 2),
+                "consistency": round(100.0 * (preds == base_preds).float().mean().item(), 2),
+            })
+
+        img_size = imgs_cpu.shape[2]
+        for g in (1, 2, 4, 8):
+            preds = torch.cat([
+                model(shuffle_patches(imgs_cpu[i:i + batch_size].to(device), grid_size=g, seed=42)).argmax(dim=1).cpu()
+                for i in range(0, len(imgs_cpu), batch_size)
+            ])
+            loc_rows.append({
+                "dataset": ds,
+                "grid_size": g,
+                "patch_px": img_size // g,
+                "top1_acc": round(100.0 * (preds == labels_cpu).float().mean().item(), 2),
+            })
+
+    df_trans = pd.DataFrame(trans_rows)
+    df_loc = pd.DataFrame(loc_rows)
+    os.makedirs("outputs/tables", exist_ok=True)
+    os.makedirs("outputs/figures", exist_ok=True)
+    df_trans.to_csv("outputs/tables/resnet_inductive_bias_translation.csv", index=False)
+    df_loc.to_csv("outputs/tables/resnet_inductive_bias_locality.csv", index=False)
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 4.3), facecolor="white")
+    colors = {"cifar10": "#2B6CB0", "cifar100": "#DD6B20", "tinyimagenet": "#2F855A"}
+
+    for ds in datasets:
+        sub_t = df_trans[df_trans["dataset"] == ds]
+        ax1.plot(sub_t["shift_px"], sub_t["top1_acc"], marker="o", linewidth=2, color=colors[ds], label=f"{ds_labels[ds]} (Top-1)")
+        ax1.plot(sub_t["shift_px"], sub_t["consistency"], marker="s", linestyle="--", linewidth=1.5, alpha=0.75, color=colors[ds], label=f"{ds_labels[ds]} (Consistency)")
+
+    ax1.set_title("Translation Invariance (Shift dx=dy px)", fontsize=11, fontweight="bold")
+    ax1.set_xlabel("Shift (pixels)")
+    ax1.set_ylabel("Percentage (%)")
+    ax1.set_xticks([0, 1, 2, 4, 6])
+    ax1.grid(True, alpha=0.3)
+    ax1.legend(fontsize=7.5, ncol=2)
+
+    for ds in datasets:
+        sub_l = df_loc[df_loc["dataset"] == ds]
+        ax2.plot(sub_l["grid_size"], sub_l["top1_acc"], marker="o", linewidth=2, color=colors[ds], label=ds_labels[ds])
+
+    ax2.set_title("Locality Sensitivity (Patch Shuffling)", fontsize=11, fontweight="bold")
+    ax2.set_xlabel("Grid Size (1=Original, 8=8x8 Shuffled)")
+    ax2.set_ylabel("Test Top-1 Accuracy (%)")
+    ax2.set_xticks([1, 2, 4, 8])
+    ax2.grid(True, alpha=0.3)
+    ax2.legend(fontsize=8.5)
+
+    plt.tight_layout()
+    out_fig = "outputs/figures/resnet_inductive_bias.png"
+    plt.savefig(out_fig, dpi=300, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    print(f"Saved: {out_fig}")
+
+
 if __name__ == "__main__":
     matplotlib.use("Agg")
-    run_error_analysis_and_examples(dataset="cifar100", ratio=100)
-    plot_ablation_chart()
+    parser = argparse.ArgumentParser(description="Sinh toàn bộ phân tích & biểu đồ trực quan cho ResNet-18")
+    parser.add_argument(
+        "--only",
+        type=str,
+        choices=["all", "error", "ablation", "curves", "gradcam", "inductive"],
+        default="all",
+        help="Chọn phần muốn chạy (mặc định: all)",
+    )
+    args = parser.parse_args()
+
+    if args.only in ("all", "curves"):
+        plot_learning_curves()
+    if args.only in ("all", "ablation"):
+        plot_ablation_chart()
+    if args.only in ("all", "error"):
+        run_error_analysis_and_examples(dataset="cifar100", ratio=100)
+    if args.only in ("all", "gradcam"):
+        run_gradcam_3datasets()
+    if args.only in ("all", "inductive"):
+        run_inductive_bias_analysis()

@@ -84,10 +84,9 @@ def run_single_experiment(dataset: str, ratio: int, args, device: torch.device) 
     last_ckpt = f"outputs/checkpoints/resnet_{dataset}_{ratio}_last.pth" if args.resume else None
 
     print(
-        f"\n>>> Start Training: RESNET18 (w={args.base_width}) | {dataset.upper()} ({ratio}%) | "
-        f"Img: {cfg['img_size']}x{cfg['img_size']} | Classes: {num_classes} | "
-        f"Train: {len(train_loader.dataset)} | Val: {len(val_loader.dataset)} | Test: {len(test_loader.dataset)} | "
-        f"Params: {count_parameters(model):,} | Epochs: {epochs} | Device: {device}\n"
+        f"\n[ResNet18 w={args.base_width}] {dataset} ({ratio}%) | "
+        f"train={len(train_loader.dataset)} val={len(val_loader.dataset)} test={len(test_loader.dataset)} | "
+        f"params={count_parameters(model):,} | epochs={epochs} | device={device}\n"
     )
 
     best_val_top1 = train_resnet(
@@ -117,9 +116,8 @@ def run_single_experiment(dataset: str, ratio: int, args, device: torch.device) 
     torch.save(best_ckpt, save_ckpt)
 
     print(
-        f"\n>>> Finished RESNET18 | {dataset.upper()} ({ratio}%) | Best Epoch: {best_ckpt['epoch']} | "
-        f"Best Val Top-1: {best_val_top1:.2f}% | "
-        f"FINAL TEST Top-1: {test_top1:.2f}% | Top-5: {test_top5:.2f}%"
+        f"Done {dataset} ({ratio}%) | best_epoch={best_ckpt['epoch']} | "
+        f"val={best_val_top1:.2f}% | test_top1={test_top1:.2f}% | test_top5={test_top5:.2f}%"
     )
 
     return {
@@ -148,7 +146,7 @@ def main():
             summary_rows.append(row)
 
     summary_df = pd.DataFrame(summary_rows)
-    print("\n=== TỔNG KẾT KẾT QUẢ RESNET-18 ===")
+    print("\n--- ResNet-18 Summary ---")
     print(summary_df.to_string(index=False))
 
     if not args.dummy:
@@ -157,11 +155,9 @@ def main():
         if os.path.exists(summary_path):
             old_df = pd.read_csv(summary_path)
             combined = pd.concat([old_df, summary_df], ignore_index=True)
-            combined = combined.drop_duplicates(subset=["model", "dataset", "ratio"], keep="last")
-            combined.to_csv(summary_path, index=False)
-        else:
-            summary_df.to_csv(summary_path, index=False)
-        print(f"Đã lưu bảng tổng kết tại: {summary_path}")
+            summary_df = combined.drop_duplicates(subset=["model", "dataset", "ratio"], keep="last")
+        summary_df.to_csv(summary_path, index=False)
+        print(f"Saved: {summary_path}")
 
 
 if __name__ == "__main__":
