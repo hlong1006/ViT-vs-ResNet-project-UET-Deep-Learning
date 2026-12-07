@@ -1,8 +1,3 @@
-"""
-Data utilities hỗ trợ 3 dataset: CIFAR-10, CIFAR-100, Tiny-ImageNet (64×64).
-Mỗi dataset dùng Stratified Split cố định (seed=42), lưu index vào data/splits/{dataset}/.
-"""
-
 import os
 import shutil
 import numpy as np
@@ -43,17 +38,13 @@ CIFAR100_STD = DATASET_CONFIGS["cifar100"]["std"]
 
 
 def get_dataset_config(dataset: str) -> dict:
-    """Trả về cấu hình cho dataset đã đăng ký."""
     assert dataset in DATASET_CONFIGS, (
         f"Dataset '{dataset}' không được hỗ trợ. Chọn: {list(DATASET_CONFIGS.keys())}"
     )
     return DATASET_CONFIGS[dataset]
 
 
-# ========================= TRANSFORMS =========================
-
 class ToRGB:
-    """Chuyển ảnh sang RGB (xử lý ảnh grayscale trong Tiny-ImageNet)."""
     def __call__(self, img):
         return img.convert("RGB")
 
@@ -62,13 +53,8 @@ class ToRGB:
 
 
 def get_transforms(img_size: int, mean: tuple, std: tuple, aug_type: str = "basic"):
-    """
-    Trả về (train_transform, eval_transform).
-    - basic : Dùng chung ViT và ResNet để so sánh công bằng.
-    - strong: Tăng cường mạnh (RandAugment + RandomErasing).
-    """
     assert aug_type in ("basic", "strong"), "aug_type phải là 'basic' hoặc 'strong'"
-    pad = img_size // 8  # 32->4, 64->8
+    pad = img_size // 8
 
     if aug_type == "basic":
         train_tf = transforms.Compose([
@@ -97,8 +83,6 @@ def get_transforms(img_size: int, mean: tuple, std: tuple, aug_type: str = "basi
     return train_tf, eval_tf
 
 
-# ========================= STRATIFIED SPLITS =========================
-
 def ensure_stratified_splits(
     targets,
     num_classes: int,
@@ -107,7 +91,6 @@ def ensure_stratified_splits(
     splits_dir: str,
     seed: int = 42,
 ):
-    """Tách Stratified cố định: val_idx tách biệt, 10% ⊂ 50% ⊂ 100%."""
     os.makedirs(splits_dir, exist_ok=True)
     paths = {
         "val": os.path.join(splits_dir, "val_idx.npy"),
@@ -151,10 +134,7 @@ def ensure_stratified_splits(
     return paths
 
 
-# ========================= TINY-IMAGENET SETUP =========================
-
 def setup_tinyimagenet_val(data_dir: str = "data"):
-    """Tổ chức lại thư mục val/ của Tiny-ImageNet cho ImageFolder."""
     tin_dir = os.path.join(data_dir, "tiny-imagenet-200")
     val_dir = os.path.join(tin_dir, "val")
     images_dir = os.path.join(val_dir, "images")
@@ -181,7 +161,6 @@ def setup_tinyimagenet_val(data_dir: str = "data"):
 
 
 def _load_tinyimagenet_datasets(data_dir, train_tf, eval_tf):
-    """Load Tiny-ImageNet bằng ImageFolder. Official val -> test."""
     tin_dir = os.path.join(data_dir, "tiny-imagenet-200")
     if not os.path.isdir(tin_dir):
         raise FileNotFoundError(
@@ -202,8 +181,6 @@ def _load_tinyimagenet_datasets(data_dir, train_tf, eval_tf):
     return full_train_aug, full_train_eval, test_set
 
 
-# ========================= UNIFIED DATA LOADER =========================
-
 def get_data_loaders(
     dataset: str = "cifar100",
     ratio: int = 100,
@@ -213,7 +190,6 @@ def get_data_loaders(
     num_workers: int = 2,
     seed: int = 42,
 ):
-    """Trả về (train_loader, val_loader, test_loader) cho 'cifar10', 'cifar100', 'tinyimagenet'."""
     assert dataset in DATASET_CONFIGS, f"Dataset '{dataset}' không hỗ trợ."
     assert ratio in (10, 50, 100), "ratio phải là 10, 50 hoặc 100"
 

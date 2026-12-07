@@ -29,7 +29,6 @@ PRESETS = {
 }
 
 
-
 class ConvPatchEmbedding(nn.Module):
     def __init__(self, img_size: int = 32, patch_size: int = 4, in_channels: int = 3, embed_dim: int = 256):
         super().__init__()
@@ -223,7 +222,6 @@ def main():
         **cfg,
     })
     torch.save(best_ckpt, save_ckpt)
-
 
 
 if __name__ == "__main__":

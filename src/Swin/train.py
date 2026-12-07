@@ -1,11 +1,9 @@
-"""Train swin from the command line; see the project-root README.md and --help."""
 import argparse
 import json
 import shutil
 import sys
 from pathlib import Path
 
-# Support python src/Swin/train.py and python -m src.Swin.train.
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     __package__ = "src.Swin"
@@ -14,10 +12,9 @@ from .prepare_data import inspect_data, prepare_data
 from .trainer import run_experiment, collect_results
 
 
-
 def parse_args(argv=None):
     repo = Path(__file__).resolve().parents[2]
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Train Swin")
     parser.add_argument("--dataset", required=True, choices=["cifar10", "cifar100", "tinyimagenet", "all"])
     parser.add_argument("--ratio", type=int, default=100, choices=[10, 50, 100])
     parser.add_argument("--data-source", type=Path, default=repo / "data",
@@ -52,21 +49,19 @@ def main(argv=None):
     args = parse_args(argv)
     datasets = ["cifar10", "cifar100", "tinyimagenet"] if args.dataset == "all" else [args.dataset]
     plans = []
-    # Check every requested input first, including all teachers, before starting a long run.
     for dataset in datasets:
         images, splits = inspect_data(args.data_source, dataset)
-        teacher_path = None
 
         print(f"{dataset}: images={images}; splits={splits}")
         suffix = "_smoke" if args.smoke else ""
         run_dir = args.output_dir / "swin" / dataset / f"ratio{args.ratio}_seed{args.seed}{suffix}"
         if not args.check_only and run_dir.exists() and any(run_dir.iterdir()) and not args.overwrite:
             raise FileExistsError(f"Run exists: {run_dir}. Choose new output-dir/seed or --overwrite.")
-        plans.append((dataset, teacher_path))
+        plans.append(dataset)
     if args.check_only:
         print("Inputs validated. No images copied and no training started.")
         return
-    for dataset, teacher_path in plans:
+    for dataset in plans:
         prepared = prepare_data(args.data_source, args.data_dir, dataset)
         result = run_experiment(
             "swin", dataset, args.ratio,

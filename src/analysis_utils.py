@@ -9,7 +9,6 @@ import matplotlib.pyplot as plt
 from src.data_utils import get_dataset_config
 
 
-# ViT
 def load_vit_from_checkpoint(ckpt_path: str, device: torch.device):
     from src.ViT.model import SmallViT
     ckpt = torch.load(ckpt_path, map_location=device, weights_only=True)
@@ -189,19 +188,7 @@ def compute_mean_attention_distance(
     return (accum_dist / max(1, total_samples)).cpu().numpy()
 
 
-
-
-
-
-
-
-
-
-# ========================= RESNET GRAD-CAM & INDUCTIVE BIAS =========================
-
 class ResNetGradCAM:
-    """Trích xuất Grad-CAM cho CIFARResNet18 (tương đương Attention Map của ViT)."""
-
     def __init__(self, model: nn.Module, target_layer: nn.Module):
         self.model = model
         self.activations = None
@@ -238,7 +225,6 @@ class ResNetGradCAM:
 
 
 def shift_images(images: torch.Tensor, dx: int = 0, dy: int = 0) -> torch.Tensor:
-    """Dịch chuyển ảnh theo (dx, dy) với reflect padding để kiểm tra Translation Invariance."""
     if dx == 0 and dy == 0:
         return images
     _, _, H, W = images.shape
@@ -249,7 +235,6 @@ def shift_images(images: torch.Tensor, dx: int = 0, dy: int = 0) -> torch.Tensor
 
 
 def shuffle_patches(images: torch.Tensor, grid_size: int = 4, seed: int = 42) -> torch.Tensor:
-    """Xáo trộn các patch theo lưới grid_size x grid_size để kiểm tra Locality Sensitivity."""
     if grid_size == 1:
         return images
     B, C, H, W = images.shape
@@ -278,7 +263,6 @@ def evaluate_translation_invariance(
     device: torch.device,
     shifts=(0, 1, 2, 4, 6),
 ):
-    """Đánh giá Top-1 Accuracy và Prediction Consistency khi dịch chuyển ảnh."""
     model.eval()
     base_preds = []
     for images, _ in loader:
@@ -313,7 +297,6 @@ def evaluate_locality_sensitivity(
     grids=(1, 2, 4, 8),
     seed: int = 42,
 ):
-    """Đánh giá Top-1 Accuracy khi xáo trộn patch ở các mức lưới khác nhau."""
     model.eval()
     sample_imgs, _ = next(iter(loader))
     img_size = sample_imgs.shape[2]
@@ -342,7 +325,6 @@ def visualize_resnet_gradcam(
     dataset: str = "cifar100",
     save_path: str = None,
 ):
-    """Vẽ Grad-CAM ở layer3 và layer4 cho một batch nhỏ ảnh (hỗ trợ cả 32x32 và 64x64)."""
     cfg = get_dataset_config(dataset)
     img_size = cfg["img_size"]
 

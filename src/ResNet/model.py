@@ -28,8 +28,6 @@ class BasicBlock(nn.Module):
 
 
 class CIFARResNet18(nn.Module):
-    """ResNet tuy chinh cho anh nho 32x32 / 64x64, ho tro doi stem va depth/width."""
-
     def __init__(
         self,
         base_width: int = 60,
@@ -96,22 +94,3 @@ def build_cifar_resnet18_10m(
 
 def count_parameters(model: nn.Module) -> int:
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
-
-
-if __name__ == "__main__":
-    configs = [
-        ("baseline_cifar_w60_d18", 60, (2, 2, 2, 2), "cifar"),
-        ("stem_imagenet_w60_d18", 60, (2, 2, 2, 2), "imagenet"),
-        ("stem_patchify_w60_d18", 60, (2, 2, 2, 2), "patchify"),
-        ("width_narrow_w32_d18", 32, (2, 2, 2, 2), "cifar"),
-        ("width_wide_w96_d18", 96, (2, 2, 2, 2), "cifar"),
-        ("depth_shallow_w60_d10", 60, (1, 1, 1, 1), "cifar"),
-        ("depth_deep_w44_d34_10m", 44, (3, 4, 6, 3), "cifar"),
-        ("depth_deep_w60_d34", 60, (3, 4, 6, 3), "cifar"),
-    ]
-    x = torch.randn(2, 3, 32, 32)
-    for name, w, ly, st in configs:
-        m = build_cifar_resnet18_10m(num_classes=100, base_width=w, layers=ly, stem_type=st)
-        y = m(x)
-        n = count_parameters(m)
-        print(f"{name:24s} | params={n:10,} ({n/1e6:5.2f}M) | out={tuple(y.shape)}")

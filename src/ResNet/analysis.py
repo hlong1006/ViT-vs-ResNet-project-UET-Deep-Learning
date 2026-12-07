@@ -65,7 +65,6 @@ def run_error_analysis_and_examples(dataset: str = "cifar100", ratio: int = 100)
     total_errors = int((preds != targets).sum())
     print(f"[{dataset.upper()}] Test Top-1: {overall_acc:.2f}% | Errors: {total_errors}/{len(targets)}")
 
-    # 1. Per-class accuracy
     per_class_rows = []
     for c in range(num_classes):
         mask = targets == c
@@ -87,7 +86,6 @@ def run_error_analysis_and_examples(dataset: str = "cifar100", ratio: int = 100)
     print("\n--- Top 10 lớp dễ nhất (Accuracy cao nhất) ---")
     print(per_class_df.tail(10).sort_values("accuracy", ascending=False).to_string(index=False))
 
-    # 2. Top confusion pairs (True -> Pred)
     err_mask = preds != targets
     pair_counts = Counter(zip(targets[err_mask], preds[err_mask]))
     conf_rows = []
@@ -102,7 +100,6 @@ def run_error_analysis_and_examples(dataset: str = "cifar100", ratio: int = 100)
     print("\n--- Top 15 cặp lớp hay bị nhầm nhất (True -> Pred) ---")
     print(conf_df.to_string(index=False))
 
-    # 3. Pick 5 diverse high-confidence GOOD and 5 diverse high-confidence BAD examples
     correct_idx = np.where(preds == targets)[0]
     wrong_idx = np.where(preds != targets)[0]
 
@@ -127,7 +124,6 @@ def run_error_analysis_and_examples(dataset: str = "cifar100", ratio: int = 100)
         if len(bad_picks) == 5:
             break
 
-    # Compute Grad-CAM (layer3, 8x8 grid) for both sets
     good_imgs = all_imgs[good_picks].to(device)
     bad_imgs = all_imgs[bad_picks].to(device)
 
@@ -136,7 +132,6 @@ def run_error_analysis_and_examples(dataset: str = "cifar100", ratio: int = 100)
     bad_cams, _ = cam.generate(bad_imgs, target_size=(img_size, img_size))
     cam.close()
 
-    # Plot 5x5 grid with a blank spacer row (row 2) between Good and Bad sections
     fig, axes = plt.subplots(
         5, 5, figsize=(11.5, 9.8), facecolor="white",
         gridspec_kw={"height_ratios": [1, 1, 0.28, 1, 1]}
@@ -248,7 +243,6 @@ def plot_ablation_chart():
 
 
 def plot_learning_curves():
-    """Vẽ Val Top-1 qua 60 epoch cho 3 bộ dữ liệu."""
     datasets = ["cifar10", "cifar100", "tinyimagenet"]
     ds_titles = {"cifar10": "CIFAR-10", "cifar100": "CIFAR-100", "tinyimagenet": "Tiny-ImageNet"}
     ratios = [10, 50, 100]
@@ -279,7 +273,6 @@ def plot_learning_curves():
 
 
 def run_gradcam_3datasets():
-    """Vẽ Grad-CAM Layer 3 & Layer 4 cho 5 ảnh mẫu trên cả 3 dataset."""
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     for ds in ["cifar10", "cifar100", "tinyimagenet"]:
         cfg = get_dataset_config(ds)
@@ -306,7 +299,6 @@ def run_gradcam_3datasets():
 
 @torch.no_grad()
 def run_inductive_bias_analysis():
-    """Đánh giá Translation Invariance & Locality Sensitivity trên 3 bộ dữ liệu và vẽ biểu đồ."""
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     datasets = ["cifar10", "cifar100", "tinyimagenet"]
     ds_labels = {"cifar10": "CIFAR-10", "cifar100": "CIFAR-100", "tinyimagenet": "Tiny-ImageNet"}

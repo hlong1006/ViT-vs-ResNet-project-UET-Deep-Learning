@@ -1,24 +1,21 @@
-"""Train deit from the command line; see the project-root README.md and --help."""
 import argparse
 import json
 import shutil
 import sys
 from pathlib import Path
 
-# Support python src/DeiT/train.py and python -m src.DeiT.train.
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     __package__ = "src.DeiT"
 
 from .prepare_data import inspect_data, prepare_data
-from .trainer import run_experiment, collect_results
-from .trainer import load_teacher
+from .trainer import run_experiment, collect_results, load_teacher
 import torch
 
 
 def parse_args(argv=None):
     repo = Path(__file__).resolve().parents[2]
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Train DeiT")
     parser.add_argument("--dataset", required=True, choices=["cifar10", "cifar100", "tinyimagenet", "all"])
     parser.add_argument("--ratio", type=int, default=100, choices=[10, 50, 100])
     parser.add_argument("--data-source", type=Path, default=repo / "data",
@@ -58,10 +55,8 @@ def main(argv=None):
     args = parse_args(argv)
     datasets = ["cifar10", "cifar100", "tinyimagenet"] if args.dataset == "all" else [args.dataset]
     plans = []
-    # Check every requested input first, including all teachers, before starting a long run.
     for dataset in datasets:
         images, splits = inspect_data(args.data_source, dataset)
-        teacher_path = None
         teacher_path = args.teacher_path or args.teacher_dir / f"resnet_{dataset}_{args.ratio}_best.pth"
         teacher = load_teacher(teacher_path, dataset, args.ratio, torch.device("cpu"))
         del teacher

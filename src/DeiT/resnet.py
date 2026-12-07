@@ -4,7 +4,6 @@ import torch.nn.functional as F
 
 
 class BasicBlock(nn.Module):
-    """Residual BasicBlock cho CIFAR-ResNet."""
     expansion = 1
 
     def __init__(self, in_planes: int, planes: int, stride: int = 1):
@@ -36,15 +35,6 @@ class BasicBlock(nn.Module):
 
 
 class CIFARResNet18(nn.Module):
-    """
-    ResNet tùy chỉnh cho ảnh nhỏ 32x32 / 64x64, hỗ trợ Ablation:
-    - stem_type:
-        * 'cifar'    (mặc định): Conv 3x3 (s=1, p=1) + BN + ReLU (giữ nguyên độ phân giải)
-        * 'imagenet'           : Conv 7x7 (s=2, p=3) + BN + ReLU + MaxPool 3x3 (s=2, p=1)
-        * 'patchify'           : Conv 4x4 (s=4, p=0) + BN + ReLU (cắt patch không chồng lấn kiểu ViT)
-    - layers: số BasicBlock ở 4 stage, mặc định (2, 2, 2, 2) là ResNet-18.
-    - base_width: độ rộng cơ sở, mặc định 60 (~9.87M params trên CIFAR-100).
-    """
     def __init__(
         self,
         base_width: int = 60,
@@ -73,7 +63,7 @@ class CIFARResNet18(nn.Module):
             )
             self.bn1 = nn.BatchNorm2d(base_width)
             self.maxpool = nn.MaxPool2d(kernel_size=3, stride=2, padding=1)
-        else:  # patchify (kiểu ViT P=4 không chồng lấn)
+        else:
             self.conv1 = nn.Conv2d(
                 3, base_width, kernel_size=4, stride=4, padding=0, bias=False
             )
@@ -114,7 +104,6 @@ def build_cifar_resnet18_10m(
     layers: tuple = (2, 2, 2, 2),
     stem_type: str = "cifar",
 ) -> CIFARResNet18:
-    """Hàm dựng CIFARResNet (mặc định ResNet-18, base_width=60, stem='cifar' -> ~9.87M params)."""
     return CIFARResNet18(
         base_width=base_width,
         num_classes=num_classes,

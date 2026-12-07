@@ -4,7 +4,6 @@ import torch.nn.functional as F
 
 
 class PatchEmbedding(nn.Module):
-    # Cắt ảnh thành các patch không chồng lấn và chiếu lên không gian embed_dim
     def __init__(self, img_size: int = 32, patch_size: int = 4, in_channels: int = 3, embed_dim: int = 256):
         super().__init__()
         self.img_size = img_size
@@ -14,7 +13,6 @@ class PatchEmbedding(nn.Module):
         self.proj = nn.Conv2d(in_channels, embed_dim, kernel_size=patch_size, stride=patch_size)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # (B, C, H, W) -> (B, D, H/P, W/P) -> (B, N, D)
         x = self.proj(x)
         x = x.flatten(2).transpose(1, 2)
         return x
@@ -44,7 +42,6 @@ class MultiHeadSelfAttention(nn.Module):
 
 
 class MLP(nn.Module):
-    # Khối Feed-Forward 2 tầng với GELU.
     def __init__(self, in_features: int, hidden_features: int, drop: float = 0.0):
         super().__init__()
         self.fc1 = nn.Linear(in_features, hidden_features)
@@ -95,7 +92,6 @@ class SmallViT(nn.Module):
         self.patch_embed = PatchEmbedding(img_size, patch_size, in_channels, embed_dim)
         num_patches = self.patch_embed.num_patches
 
-        # [CLS] token và 1D Positional Embedding học được
         self.cls_token = nn.Parameter(torch.zeros(1, 1, embed_dim))
         self.pos_embed = nn.Parameter(torch.zeros(1, num_patches + 1, embed_dim))
         self.pos_drop = nn.Dropout(p=drop_rate)
@@ -128,10 +124,10 @@ class SmallViT(nn.Module):
 
     def forward(self, x: torch.Tensor, return_attn: bool = False):
         B = x.shape[0]
-        x = self.patch_embed(x)  # (B, 64, D)
+        x = self.patch_embed(x)
 
         cls_tokens = self.cls_token.expand(B, -1, -1)
-        x = torch.cat((cls_tokens, x), dim=1)  # (B, 65, D)
+        x = torch.cat((cls_tokens, x), dim=1)
         x = self.pos_drop(x + self.pos_embed)
         attn_list = []
         for blk in self.blocks:
@@ -146,7 +142,6 @@ class SmallViT(nn.Module):
 
     @torch.no_grad()
     def predict_proba(self, x: torch.Tensor):
-        # Trả về (nhãn dự đoán, phân phối xác suất Softmax)
         self.eval()
         logits = self.forward(x, return_attn=False)
         probs = F.softmax(logits, dim=-1)

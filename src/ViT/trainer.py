@@ -8,7 +8,6 @@ import torch.nn.functional as F
 
 
 def make_param_groups(model: nn.Module, weight_decay: float = 0.05):
-    # Tách tham số thành 2 nhóm: có và không áp dụng Weight Decay
     decay, no_decay = [], []
     no_decay_keywords = ("bias", "norm", "pos_embed", "cls_token")
     for name, param in model.named_parameters():
@@ -30,8 +29,6 @@ def build_warmup_cosine_scheduler(
     warmup_epochs: int,
     min_lr_ratio: float = 0.01,
 ):
-
-    # Tạo lịch điều chỉnh LR: tăng tuyến tính sau đó giảm theo hàm Cosine
     def lr_lambda(epoch: int):
         if epoch < warmup_epochs:
             return float(epoch + 1) / float(max(1, warmup_epochs))
@@ -44,7 +41,6 @@ def build_warmup_cosine_scheduler(
 
 @torch.no_grad()
 def evaluate(model: nn.Module, loader, device: torch.device):
-    # Đánh giá mô hình trên tập val/test, trả về (loss trung bình, Top-1 Acc %, Top-5 Acc %)
     model.eval()
     total_loss, top1_correct, top5_correct, total = 0.0, 0, 0, 0
     for images, targets in loader:
@@ -80,7 +76,6 @@ def train_vit(
     grad_clip: float = 1.0,
     use_amp: bool = True,
 ):
-    # AdamW, Warmup-Cosine, Mixed Precision (AMP), Gradient Clipping và lưu best checkpoint.
     ckpt_dir = os.path.dirname(save_ckpt_path)
     log_dir = os.path.dirname(save_log_path)
     if ckpt_dir:

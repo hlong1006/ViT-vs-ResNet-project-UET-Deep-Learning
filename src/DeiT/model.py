@@ -1,4 +1,3 @@
-"""Small distilled DeiT, reusing the project's ViT backbone."""
 import torch
 from torch import nn
 

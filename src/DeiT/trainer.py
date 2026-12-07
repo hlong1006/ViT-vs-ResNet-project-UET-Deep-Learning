@@ -1,4 +1,3 @@
-"""deit training loop, exported from deit-kaggle.ipynb."""
 import csv
 import json
 import random
@@ -76,11 +75,6 @@ def run_experiment(model_name, dataset, ratio, *, epochs=200, warmup_epochs=15,
                    teacher_dir="outputs/checkpoints", teacher_path=None,
                    output_dir="outputs/extensions", aug_type="basic",
                    use_amp=True, smoke=False, overwrite=False):
-    """Train one run; select on validation and evaluate test only after full training.
-
-    smoke=True: two epochs, at most two train/validation batches, no test score.
-    Existing runs are protected unless overwrite=True is explicitly supplied.
-    """
     if ratio not in (10, 50, 100) or epochs < 1 or batch_size < 1:
         raise ValueError("Use ratio 10/50/100, positive epochs and batch_size")
     if not 0 <= alpha <= 1 or not 0 <= warmup_epochs <= epochs:
@@ -116,7 +110,6 @@ def run_experiment(model_name, dataset, ratio, *, epochs=200, warmup_epochs=15,
     model = build_model(model_name, dataset).to(device)
     params = sum(p.numel() for p in model.parameters())
     run_dir.mkdir(parents=True, exist_ok=True)
-    # Remove stale result only for the explicitly requested overwrite case.
     result_path = run_dir / "result.json"
     if overwrite and result_path.exists():
         result_path.unlink()

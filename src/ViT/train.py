@@ -65,13 +65,11 @@ def main():
     seed_everything(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    # Dataset config
     ds_cfg = get_dataset_config(args.dataset)
     img_size = ds_cfg["img_size"]
     num_classes = ds_cfg["num_classes"]
     patch_size = get_patch_size(img_size)
 
-    # Epochs
     if args.dummy:
         epochs = 2
         warmup_epochs = 1
@@ -81,7 +79,6 @@ def main():
         warmup_epochs = args.warmup_epochs
         suffix = "best"
 
-    # Data
     train_loader, val_loader, test_loader = get_data_loaders(
         dataset=args.dataset,
         ratio=args.ratio,
@@ -91,19 +88,15 @@ def main():
         seed=args.seed,
     )
 
-    
     model = SmallViT(
         img_size=img_size,
         patch_size=patch_size,
         num_classes=num_classes,
     )
 
-    # Paths
     save_ckpt = f"outputs/checkpoints/vit_{args.dataset}_{args.ratio}_{suffix}.pth"
     save_log = f"outputs/logs/vit_{args.dataset}_{args.ratio}_{suffix}_log.csv"
 
-
-    # Train & lưu checkpoint tốt nhất theo val_loader
     best_val_top1 = train_vit(
         model=model,
         train_loader=train_loader,
@@ -117,12 +110,10 @@ def main():
         weight_decay=args.weight_decay,
     )
 
-    # Load best.pth -> đánh giá 1 lần trên test_loader
     best_ckpt = torch.load(save_ckpt, map_location=device, weights_only=True)
     model.load_state_dict(best_ckpt["model_state_dict"])
     test_loss, test_top1, test_top5 = evaluate(model, test_loader, device)
 
-    # Lưu kèm Test score và metadata kiến trúc vào checkpoint
     best_ckpt.update({
         "test_loss": round(test_loss, 4),
         "test_top1": round(test_top1, 2),
@@ -137,7 +128,6 @@ def main():
         "num_heads": model.blocks[0].attn.num_heads,
     })
     torch.save(best_ckpt, save_ckpt)
-
 
 
 if __name__ == "__main__":

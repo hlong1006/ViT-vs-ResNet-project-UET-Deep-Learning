@@ -1,4 +1,3 @@
-"""Validate/copy the project's uploaded image + split layout to writable storage."""
 import json
 import shutil
 from pathlib import Path
@@ -10,7 +9,6 @@ SPLITS = ("train_idx_10.npy", "train_idx_50.npy", "train_idx_100.npy", "val_idx.
 
 
 def inspect_data(source_root, dataset):
-    """Accept uploaded layout or already prepared torchvision layout."""
     root = Path(source_root).resolve()
     if dataset not in FOLDERS:
         raise ValueError(f"Unknown dataset: {dataset}")
@@ -57,7 +55,6 @@ def prepare_data(source_root, data_dir, dataset):
     root = Path(data_dir).resolve()
     destination = root / FOLDERS[dataset]
     target_splits = root / "splits" / dataset
-    # Validate before any large copy. Never overwrite a different split.
     for name in SPLITS:
         target = target_splits / name
         if target.exists() and target.read_bytes() != (splits / name).read_bytes():
@@ -73,7 +70,6 @@ def prepare_data(source_root, data_dir, dataset):
         if not marker.exists() or not destination.is_dir():
             print(f"Copy images: {images} -> {destination}", flush=True)
             root.mkdir(parents=True, exist_ok=True)
-            # If copying fails, remove no data; the next run asks for a fresh directory.
             shutil.copytree(images, destination, dirs_exist_ok=True)
             marker.write_text(json.dumps({"source": str(images)}), encoding="utf-8")
     target_splits.mkdir(parents=True, exist_ok=True)
