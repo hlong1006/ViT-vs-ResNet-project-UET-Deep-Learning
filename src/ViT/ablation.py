@@ -120,8 +120,8 @@ def parse_args():
     parser.add_argument("--ratio", type=int, choices=[10, 50, 100], default=100)
     parser.add_argument("--preset", type=str, choices=list(PRESETS.keys()), default=None)
 
-    parser.add_argument("--epochs", type=int, default=200)
-    parser.add_argument("--warmup_epochs", type=int, default=15)
+    parser.add_argument("--epochs", type=int, default=60)
+    parser.add_argument("--warmup_epochs", type=int, default=5)
     parser.add_argument("--batch_size", type=int, default=128)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--weight_decay", type=float, default=0.05)

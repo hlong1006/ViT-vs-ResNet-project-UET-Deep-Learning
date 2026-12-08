@@ -59,8 +59,8 @@ train:
   optimizer: "AdamW"
   scheduler: "warmup_cosine"
   batch_size: 128
-  epochs: 200
-  warmup_epochs: 15
+  epochs: 60
+  warmup_epochs: 5
   lr: 0.001
   min_lr_ratio: 0.01
   weight_decay: 0.05
@@ -68,18 +68,7 @@ train:
   grad_clip: 1.0
   use_amp: true
 
-# ANALYSIS & VISUALIZATION (ViT)
-analysis:
-  num_prefix_tokens: 1
-  rollout:
-    head_fusion: "mean"
-    discard_ratio: 0.0
-    alpha: 0.48
-    target_size: 128
-    topk: 3
-  attention_distance:
-    patch_size: 1
-    max_batches: 10
+
 
 # MODEL & TRAINING HYPERPARAMS (ResNet-18)
 resnet:

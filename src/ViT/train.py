@@ -5,7 +5,9 @@ import sys
 import numpy as np
 import torch
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROJECT_ROOT = os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+)
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
@@ -47,9 +49,9 @@ def parse_args():
         "--ratio", type=int, choices=[10, 50, 100], required=True,
         help="Mốc dữ liệu: 10%%, 50%%, hoặc 100%%"
     )
-    parser.add_argument("--epochs", type=int, default=200,
-                        help="Số epoch huấn luyện (mặc định: 200)")
-    parser.add_argument("--warmup_epochs", type=int, default=15)
+    parser.add_argument("--epochs", type=int, default=60,
+                        help="Số epoch huấn luyện")
+    parser.add_argument("--warmup_epochs", type=int, default=5)
     parser.add_argument("--batch_size", type=int, default=128)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--weight_decay", type=float, default=0.05)
