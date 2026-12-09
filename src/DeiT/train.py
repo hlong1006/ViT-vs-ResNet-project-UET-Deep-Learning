@@ -8,8 +8,8 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     __package__ = "src.DeiT"
 
-from .prepare_data import inspect_data, prepare_data
-from .trainer import run_experiment, collect_results, load_teacher
+from DeiT.prepare_data import inspect_data, prepare_data
+from DeiT.trainer import run_experiment, collect_results, load_teacher
 import torch
 
 
@@ -23,8 +23,8 @@ def parse_args(argv=None):
     parser.add_argument("--data-dir", type=Path, default=repo / "outputs" / "prepared_data",
                         help="Writable staging directory; original input is preserved")
     parser.add_argument("--output-dir", type=Path, default=repo / "outputs" / "extensions")
-    parser.add_argument("--epochs", type=int, default=200)
-    parser.add_argument("--warmup-epochs", type=int, default=15)
+    parser.add_argument("--epochs", type=int, default=60)
+    parser.add_argument("--warmup-epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--weight-decay", type=float, default=0.05)

@@ -79,7 +79,7 @@ def training_loss(model, images, targets, teacher=None, alpha=0.5, return_logits
     return (*losses, ((cls + dist) / 2).detach()) if return_logits else losses
 
 
-def run_experiment(model_name, dataset, ratio, *, epochs=200, warmup_epochs=15,
+def run_experiment(model_name, dataset, ratio, *, epochs=60, warmup_epochs=5,
                    batch_size=128, lr=1e-3, weight_decay=0.05, alpha=0.5,
                    seed=42, num_workers=0, data_dir="data",
                    teacher_dir="outputs/checkpoints", teacher_path=None,
