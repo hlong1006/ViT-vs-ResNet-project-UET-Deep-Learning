@@ -1,72 +1,78 @@
 # ViT, ResNet, DeiT và Swin
 
-Dự án phân tích inductive bias và khả năng học theo lượng dữ liệu của SmallViT và ResNet-18 tùy chỉnh, mở rộng với DeiT sử dụng ResNet teacher và Swin Transformer. Hỗ trợ CIFAR-10, CIFAR-100 và Tiny-ImageNet với tỷ lệ dữ liệu 10%, 50% và 100%.
+Dự án phân tích **inductive bias** và **khả năng học theo lượng dữ liệu** của SmallViT và ResNet-18 tùy chỉnh, mở rộng với DeiT và Swin.
+
+- **Dataset:** CIFAR-10, CIFAR-100, Tiny-ImageNet
+- **Mốc dữ liệu train:** 10%, 50%, 100%
 
 [Google Drive chung](https://drive.google.com/drive/folders/1MlTVdPWpktIs8tFy2v8-Z1Us7uvJbutn?usp=sharing) · [Tài liệu nhóm](https://docs.google.com/document/d/1mdKMNC1aZ0henCxDEWD34hTnsMqBagocRfSFU9qX4W8/edit?tab=t.n1ycc83jo814)
 
+## Mục lục
+
+1. [Cài đặt chung](#1-cài-đặt-chung)
+2. [Cấu trúc thư mục](#2-cấu-trúc-thư-mục)
+3. [Dữ liệu và tiền xử lý](#3-dữ-liệu-và-tiền-xử-lý)
+4. [Huấn luyện với các mốc dữ liệu](#4-huấn-luyện-với-các-mốc-dữ-liệu)
+5. [Chạy DeiT/Swin trên Kaggle](#5-chạy-deitswin-trên-kaggle)
+6. [Kết quả và checkpoint](#6-kết-quả-và-checkpoint)
+7. [Ablation và phân tích](#7-ablation-và-phân-tích)
+
 ## 1. Cài đặt chung
 
-Chạy các lệnh trong README từ **thư mục gốc dự án**, nơi có `src/` và `requirements.txt`. Sử dụng Python 3.10 trở lên.
+Chạy mọi lệnh trong README từ **thư mục gốc dự án** (nơi có `src/` và `requirements.txt`).
+
+- Python 3.10 trở lên.
+- PyTorch 2.4 trở lên và torchvision 0.19 trở lên.
+- GPU CUDA là tốt nhất; chạy CPU vẫn được nhưng rất chậm, và AMP chỉ bật khi có CUDA.
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-Một file `requirements.txt` dùng chung cho cả bốn mô hình và phần phân tích. Torch và torchvision cần là cặp phiên bản tương thích. Trên Kaggle, ưu tiên giữ bộ PyTorch/torchvision CUDA có sẵn nếu đáp ứng yêu cầu; không dùng `--upgrade` để thay môi trường đang hoạt động chỉ vì chuyển sang script. Cài requirements không tự bật GPU.
 
-## 2. Cấu trúc mã nguồn
+## 2. Cấu trúc thư mục
 
 ```text
 README.md
 requirements.txt
+notebooks/
+outputs/
+data/
 src/
+  data_utils.py            # Dữ liệu dùng chung 
+  analysis_utils.py        # Phân tích attention, Grad-CAM
+  extension_experiments.py 
   ViT/
     model.py
     trainer.py
     train.py
     ablation.py
-    locality.py          # Positional embedding, SPT và LSA
   ResNet/
-    model.py
-    trainer.py
+    model.py            
+    trainer.py              
     train.py
     ablation.py
-    analysis.py
-  DeiT/
-    model.py
+    analysis.py            
+  DeiT/                     
+    model.py               
+    vit.py                  
+    resnet.py             
     trainer.py
-    train.py
-    prepare_data.py
-    data_utils.py
     training_utils.py
-    vit.py              # Backbone từ snapshot notebook
-    resnet.py           # Kiến trúc teacher từ snapshot notebook
+    prepare_data.py
+    train.py
   Swin/
-    model.py
+    model.py                
     trainer.py
-    train.py
-    prepare_data.py
-    data_utils.py
     training_utils.py
-  data_utils.py         # Dữ liệu dùng chung cho ViT/ResNet
-  analysis_utils.py
-  extension_experiments.py
+    prepare_data.py
+    train.py
 ```
 
-Các package có `__init__.py`. Import theo cấu trúc mới:
 
-```python
-from src.ViT.model import SmallViT
-from src.ResNet.model import build_cifar_resnet18_10m
-from src.DeiT.model import SmallDeiT
-from src.Swin.model import build_small_swin
-```
+## 3. Dữ liệu và tiền xử lý
 
-Import model trực tiếp theo ví dụ trên. Runner/trainer đã chuyển vị trí: ví dụ `src.run_vit` → `src.ViT.train`, `src.vit_trainer` → `src.ViT.trainer`. Cấu trúc `state_dict` của checkpoint không thay đổi do chuyển thư mục.
-
-## 3. Dữ liệu và split
-
-File `.npy` chứa **chỉ số ảnh**, không chứa ảnh hoặc embedding. Cần cả dữ liệu gốc đã giải nén và các split đã chốt để so sánh mô hình.
+### 3.1. Cấu trúc thư mục dữ liệu
 
 Cấu trúc chuẩn mà loader ViT/ResNet sử dụng:
 
@@ -83,34 +89,44 @@ data/
     tinyimagenet/
 ```
 
-Trong mỗi thư mục split có `train_idx_10.npy`, `train_idx_50.npy`, `train_idx_100.npy`, `val_idx.npy`. Code DeiT/Swin hiện cũng yêu cầu đủ bốn file dù chỉ chạy 100%.
+- File `.npy` trong `splits/` chỉ chứa chỉ số ảnh, không chứa ảnh hay embedding. Cần cả dữ liệu gốc đã giải nén lẫn các split đã chốt để so sánh công bằng giữa các mô hình.
 
-DeiT/Swin nhận thêm cấu trúc dataset upload đã dùng trong dự án:
+### 3.2. Chia dữ liệu
 
-```text
-data/
-  cifar10/*.npy
-  cifar100/*.npy
-  tinyimagenet/*.npy
-  splits/cifar-10-batches-py/
-  splits/cifar-100-python/
-  splits/tiny-imagenet-200/train/
-  splits/tiny-imagenet-200/val/
-```
+| Dataset | Ảnh | Số class | Train/class gốc | Val/class |
+|---|---|---|---|---|
+| CIFAR-10 | 32×32 | 10 | 5000 | 500 |
+| CIFAR-100 | 32×32 | 100 | 500 | 50 |
+| Tiny-ImageNet | 64×64 | 200 | 500 | 50 |
 
-Chỉ cung cấp **một trong hai vị trí split** cho mỗi dataset. Hiện `inspect_data()` báo lỗi nếu đồng thời có cả `data/<dataset>/` và `data/splits/<dataset>/`, kể cả khi chúng giống nhau. Tiny-ImageNet cần đầy đủ các lớp ở train và official validation để ánh xạ nhãn của `ImageFolder` khớp nhau; code hiện chưa kiểm tra điều này.
+Quy ước:
 
-DeiT/Swin mặc định đọc `--data-source` từ `data/` ở gốc dự án rồi copy vào `--data-dir`, mặc định `outputs/prepared_data/`. Đây là nơi có quyền ghi để tổ chức lại Tiny-ImageNet validation, đặc biệt khi Input Kaggle chỉ đọc. Split đã tồn tại ở đích phải khớp nội dung file; dùng thư mục đích mới nếu đổi nguồn dữ liệu. ViT/ResNet không tự chuyển cấu trúc upload thành cấu trúc chuẩn.
+- Split stratified theo class, seed 42. Train và validation không giao nhau.
+- Các tập train lồng nhau: 10% ⊂ 50% ⊂ 100%.
+- Val được tách từ train gốc trước, sau đó các mốc 10/50/100% được tính trên phần còn lại. Vì vậy "100%" tương ứng 90% train gốc và "10%" tương ứng khoảng 9% train gốc. 
+- Test là tập test chính thức. Với Tiny-ImageNet, thư mục `val/` được dùng làm test vì `test/` không có nhãn.
 
-Quy ước đánh giá:
+| Dataset | Val | 100% | 50% | 10% |
+|---|---|---|---|---|
+| CIFAR-10 | 5,000 | 45,000 | 22,500 | 4,500 |
+| CIFAR-100 | 5,000 | 45,000 | 22,500 | 4,500 |
+| Tiny-ImageNet | 10,000 | 90,000 | 45,000 | 9,000 |
 
-- Split stratified đã chốt với seed 42; train và validation không giao nhau; các tập train 10% ⊂ 50% ⊂ 100%.
-- Với CIFAR-100: train tương ứng 4.500 / 22.500 / 45.000 ảnh, validation 5.000 ảnh. “100%” là toàn bộ phần train sau khi dành validation.
-- CIFAR-100 dùng mean `(0.5071, 0.4867, 0.4408)` và std `(0.2675, 0.2565, 0.2761)`; cấu hình dataset khác nằm trong `data_utils.py`.
-- Validation/test không dùng augmentation ngẫu nhiên. Chọn checkpoint bằng Val Top-1; sau train nạp checkpoint tốt nhất rồi đánh giá test.
-- Tiny-ImageNet dùng official validation làm tập test có nhãn; validation chọn checkpoint được tách từ train.
 
-## 4. Huấn luyện với 100% dữ liệu
+
+### 3.3. Tiền xử lý và augmentation
+
+| Giai đoạn | Các bước |
+|---|---|
+| Train (`basic`, mặc định) | ToRGB → RandomCrop (padding = kích thước/8) → RandomHorizontalFlip → ToTensor → Normalize |
+| Train (`strong`) | Thêm RandAugment (2 ops, magnitude 9) và RandomErasing (p=0.25) |
+| Val / Test | ToRGB → ToTensor → Normalize, không augmentation |
+
+- Mean/std được cố định riêng cho từng dataset trong `DATASET_CONFIGS`.
+- Không resize ảnh: giữ 32×32 (CIFAR) hoặc 64×64 (Tiny-ImageNet).
+- Chọn checkpoint bằng Val Top-1. Sau khi train, nạp checkpoint tốt nhất rồi mới đánh giá test.
+
+## 4. Huấn luyện với các mốc dữ liệu
 
 ```bash
 python -m src.ViT.train --dataset cifar100 --ratio 100
@@ -119,20 +135,59 @@ python -m src.DeiT.train --dataset cifar100 --ratio 100 --teacher-dir Model_ResN
 python -m src.Swin.train --dataset cifar100 --ratio 100
 ```
 
-Thay `cifar100` bằng `cifar10` hoặc `tinyimagenet`. ResNet, DeiT và Swin hỗ trợ `--dataset all`; ViT chạy từng dataset. ViT yêu cầu chỉ định `--ratio`; ResNet mặc định chạy cả ba tỷ lệ nếu bỏ tham số này; DeiT/Swin mặc định là 100%.
+Thay `cifar100` bằng `cifar10` hoặc `tinyimagenet`.
 
-Có thể chạy trực tiếp, ví dụ `python src/ViT/train.py --dataset cifar100 --ratio 100`. ViT/ResNet dùng đường dẫn dữ liệu và output theo thư mục chạy hiện tại, vì vậy hãy chạy từ gốc dự án.
+| Mô hình | `--dataset all` | `--ratio` |
+|---|---|---|
+| ViT | Không (chạy từng dataset) | Bắt buộc chỉ định |
+| ResNet | Có | Bỏ trống sẽ chạy cả ba tỷ lệ |
+| DeiT | Có | Mặc định 100% |
+| Swin | Có | Mặc định 100% |
 
 ```bash
 python -m src.DeiT.train --dataset all --ratio 100 --teacher-dir Model_ResNet
 python -m src.Swin.train --dataset all --ratio 100
 ```
 
-Xem tham số bằng `--help`. ViT/ResNet dùng tên như `--batch_size`, `--num_workers`; DeiT/Swin dùng `--batch-size`, `--num-workers`. Các runner giữ hyperparameter riêng của thí nghiệm cũ; không mặc định có cùng optimizer hoặc số epoch.
+### 4.1. Cấu hình ViT và ResNet
 
-### Teacher và cấu hình DeiT/Swin
+**ViT**
+- `SmallViT`: patch embedding bằng Conv2d, CLS token, learned positional embedding, 12 block pre-LN, `embed_dim=256`, 8 head.
+- Patch size tự chọn theo ảnh: ảnh 32 dùng patch 4, ảnh 64 dùng patch 8, nên luôn có lưới 8×8 = 64 patch.
+- Tối ưu: AdamW, `lr=1e-3`, `weight_decay=0.05` (không áp dụng cho bias, norm, pos_embed, cls_token). Warmup 5 epoch rồi cosine decay, grad clip 1.0, AMP khi có CUDA.
+- Mặc định: 60 epoch, batch 128, seed 42.
 
-DeiT cần checkpoint ResNet cùng dataset và tỷ lệ, ví dụ:
+**ResNet (`CIFARResNet18`)**
+- ResNet-18 tùy chỉnh với `base_width=60` (độ rộng các stage 60/120/240/480, khoảng 9,87M tham số theo chú thích trong code, nhằm khớp với ViT).
+- Stem mặc định `cifar` (conv 3×3, stride 1, không maxpool). Có thêm `imagenet` (7×7 s=2 + MaxPool) và `patchify` (4×4 s=4) dùng cho ablation.
+- Tối ưu: SGD momentum 0,9, `lr=0.1`, `weight_decay=5e-4`, label smoothing 0,1, `CosineAnnealingLR` (`eta_min=1e-5`, không warmup), AMP khi có CUDA, không grad clip.
+- Mặc định: 60 epoch, batch 128, seed 42, augmentation `basic` (đổi bằng `--aug_type strong`), `--num_workers 2`.
+- Chạy `python -m src.ResNet.train` không có tham số sẽ train CIFAR-100 với cả ba mốc 10/50/100%; dùng `--dataset all --ratio all` để chạy đủ 9 cấu hình.
+- Đầu ra: `outputs/checkpoints/resnet_<dataset>_<ratio>_best.pth` (kèm `dataset`, `ratio`, `num_classes`, `base_width` và điểm test), `_last.pth` khi dùng `--resume`, log `outputs/logs/resnet_<dataset>_<ratio>_best_log.csv`, và bảng `outputs/tables/resnet_scaling_summary.csv` (gộp với các lần chạy trước, trùng dataset và ratio thì giữ dòng mới nhất).
+- Các file `resnet_*_best.pth` này chính là teacher của DeiT.
+
+
+
+### 4.2. Kiến trúc DeiT và Swin
+
+**DeiT (`SmallDeiT`)**
+- Kế thừa `SmallViT`: cùng 12 block, `embed_dim=256`, 8 head, patch size = `img_size // 8`.
+- Thêm distillation token và head phụ `head_dist`; positional embedding dài `num_patches + 2`.
+- Hard distillation: `loss = (1 - α)·CE(head cls, nhãn thật) + α·CE(head dist, nhãn teacher dự đoán)`, với `α = 0,5` (đổi bằng `--alpha`).
+- Khi train model trả về `(cls, dist)`; khi eval trả về trung bình logits hai head.
+
+**Swin** (`torchvision.models.swin_transformer.SwinTransformer` thu nhỏ)
+- Patch size = `img_size // 16` (2 cho ảnh 32, 4 cho ảnh 64), `embed_dim=56`, `depths=[2, 2, 6, 2]`, `num_heads=[2, 4, 8, 16]`, window 4×4.
+- Dropout 0,1, stochastic depth 0,1. Chỉ hỗ trợ ảnh 32 hoặc 64, cần `torchvision` có Swin.
+
+**Chung cho DeiT/Swin**
+- AdamW, warmup + cosine decay, grad clip 1.0, AMP khi có CUDA, không label smoothing.
+- Không weight decay cho bias, norm, `pos_embed`, `cls_token`, `dist_token`, `relative_position_bias_table`.
+- Augmentation cố định là `basic`.
+
+### 4.3. Teacher và cấu hình DeiT/Swin
+
+DeiT cần checkpoint ResNet cùng dataset và cùng tỷ lệ, ví dụ:
 
 ```text
 Model_ResNet/
@@ -141,11 +196,35 @@ Model_ResNet/
   resnet_tinyimagenet_100_best.pth
 ```
 
-`--teacher-dir` mặc định là `Model_ResNet/` ở gốc dự án. Có thể dùng `--teacher-path` khi chạy một dataset. Dùng checkpoint baseline `*_best.pth` đúng kiến trúc, không dùng checkpoint ablation khác kiến trúc. Teacher được kiểm tra metadata/state_dict, đóng băng và chuyển sang eval. Student khởi tạo ngẫu nhiên, hard distillation với alpha mặc định 0,5; inference trung bình logits hai head. Không cần checkpoint ViT. Swin không cần teacher.
+- `--teacher-dir` mặc định là `Model_ResNet/` ở gốc dự án. Có thể dùng `--teacher-path` khi chạy một dataset (không dùng được với `--dataset all`).
+- Dùng checkpoint baseline `*_best.pth` đúng kiến trúc, không dùng checkpoint ablation khác kiến trúc.
+- Teacher là ResNet-18 tùy chỉnh (stem CIFAR 3×3, `base_width` đọc từ checkpoint, mặc định 60, khoảng 10M tham số). Checkpoint được nạp với `strict=True`, sau đó đóng băng và chuyển sang eval.
+- Nếu checkpoint có metadata `dataset`, `ratio`, `num_classes` mà không khớp thì báo lỗi; nếu thiếu metadata thì chỉ in cảnh báo, cần tự kiểm tra nguồn gốc checkpoint.
+- Student khởi tạo ngẫu nhiên. DeiT không cần checkpoint ViT. Swin không cần teacher.
 
-DeiT/Swin mặc định: 200 epoch, warmup 15, batch 128, learning rate 0,001, weight decay 0,05, seed 42; tự chọn CUDA nếu có. Dùng `--batch-size 64` nếu thiếu VRAM và ghi lại thay đổi khi báo cáo. `--num-workers 0` là mặc định, phù hợp Windows; có thể dùng 2 trên Kaggle.
+| Tham số | Mặc định | Ghi chú |
+|---|---|---|
+| `--epochs` | 60 | |
+| `--warmup-epochs` | 5 | |
+| `--batch-size` | 128 | Dùng 64 nếu thiếu VRAM và ghi lại khi báo cáo |
+| `--lr` | 0,001 | |
+| `--weight-decay` | 0,05 | |
+| `--seed` | 42 | |
+| `--num-workers` | 0 | Phù hợp Windows; dùng 2 trên Kaggle |
+| `--no-amp` | tắt | Thêm để tắt mixed precision |
+| `--alpha` | 0,5 | Chỉ DeiT |
+| `--teacher-dir` / `--teacher-path` | `Model_ResNet/` | Chỉ DeiT |
 
-### Kiểm tra trước khi chạy dài
+Thiết bị tự chọn CUDA nếu có.
+
+### 4.4. Luồng dữ liệu của DeiT/Swin
+
+- `--data-source` (mặc định `data/`): thư mục đầu vào, chỉ đọc. Cần có đúng một thư mục ảnh (`splits/<folder>` hoặc `<folder>`) và đúng một thư mục split (`<dataset>/` hoặc `splits/<dataset>/`), với `<folder>` là `cifar-10-batches-py`, `cifar-100-python` hoặc `tiny-imagenet-200`.
+- Trước khi train, `prepare_data` kiểm tra: đủ file ảnh, chỉ số split là số nguyên không trùng và nằm trong giới hạn, các split lồng nhau 10% ⊂ 50% ⊂ 100%, train và val không giao nhau.
+- Sau đó ảnh và split được **copy** sang `--data-dir` (mặc định `outputs/prepared_data/`). Chạy lại sẽ không copy lại nếu nguồn không đổi; nếu split khác bản đã copy hoặc nguồn ảnh đổi thì báo lỗi, cần chọn `--data-dir` mới.
+- Bước này không tự tải dữ liệu: ảnh gốc phải có sẵn trong `--data-source`.
+
+### 4.5. Kiểm tra trước khi chạy dài
 
 ```bash
 python -m src.DeiT.train --dataset cifar100 --check-only --teacher-dir Model_ResNet
@@ -154,23 +233,20 @@ python -m src.DeiT.train --dataset cifar100 --smoke --teacher-dir Model_ResNet
 python -m src.Swin.train --dataset cifar100 --smoke
 ```
 
-`--check-only` kiểm tra cấu trúc input/split và teacher của DeiT, không copy dữ liệu hoặc train; không kiểm tra tính toàn vẹn của mọi ảnh. `--smoke` chạy hai epoch, tối đa hai batch train/validation mỗi epoch, không chấm test. ViT/ResNet có `--dummy` chạy hai epoch nhưng không giới hạn hai batch như `--smoke`.
+- `--check-only`: kiểm tra cấu trúc input/split, teacher của DeiT và việc run đã tồn tại hay chưa; không copy dữ liệu, không train, không kiểm tra tính toàn vẹn của từng ảnh.
+- `--smoke`: chạy hai epoch, tối đa hai batch train/validation mỗi epoch, không chấm test.
+- ViT/ResNet có `--dummy`: chạy hai epoch nhưng không giới hạn hai batch như `--smoke`.
 
-## 5. Chạy DeiT/Swin trên Kaggle
 
-Upload code giữ cấu trúc `src/`, cùng `requirements.txt` ở gốc. Add Input cho dataset ảnh/split; DeiT cần thêm checkpoint ResNet. Bật GPU, dùng Copy path để thay đường dẫn mẫu bằng đường dẫn thật:
+## 5. Kết quả và checkpoint
 
-```python
-!python /kaggle/input/<code-dataset>/src/DeiT/train.py --dataset tinyimagenet --ratio 100 --data-source /kaggle/input/<data-dataset>/data --data-dir /kaggle/working/prepared_data --output-dir /kaggle/working/outputs/extensions --teacher-dir /kaggle/input/<teacher-dataset>/Model_ResNet --num-workers 2
+**ViT/ResNet** lưu checkpoint trong `outputs/checkpoints/` và log trong `outputs/logs/`.
 
-!python /kaggle/input/<code-dataset>/src/Swin/train.py --dataset tinyimagenet --ratio 100 --data-source /kaggle/input/<data-dataset>/data --data-dir /kaggle/working/prepared_data --output-dir /kaggle/working/outputs/extensions --num-workers 2
-```
+- Checkpoint baseline ViT: `vit_<dataset>_<ratio>_best.pth` (kèm test loss, Top-1, Top-5 và cấu hình mô hình).
+- Checkpoint ablation ViT: `vit_ablation_<dataset>_<ratio>_<tag>_best.pth`.
+- Log CSV của ViT gồm: `epoch, train_loss, val_loss, val_top1, val_top5, lr, time_sec`; log của ResNet có thêm `train_acc`.
 
-Thêm `--check-only` để kiểm tra input hoặc `--smoke` để chạy thử ngắn. Thư mục chuẩn bị dữ liệu cần đủ dung lượng cho một bản copy ảnh. Nếu cần cài dependency, dùng file requirements chung tại gốc code.
-
-## 6. Kết quả và checkpoint
-
-ViT/ResNet lưu checkpoint trong `outputs/checkpoints/`, log trong `outputs/logs/`. DeiT/Swin mặc định lưu:
+**DeiT/Swin** mặc định lưu:
 
 ```text
 outputs/extensions/<deit|swin>/<dataset>/ratio100_seed42/
@@ -180,24 +256,87 @@ outputs/extensions/<deit|swin>/<dataset>/ratio100_seed42/
   result.json
 ```
 
-DeiT/Swin ghi thêm `<model>_scaling_summary.csv`, bỏ qua smoke. Smoke dùng thư mục có hậu tố `_smoke`. Thêm `--archive` để tạo ZIP kết quả mô hình.
+- `log.csv` của DeiT/Swin gồm: `epoch, train_loss, train_acc, val_loss, val_top1, val_top5, lr, time_sec`; DeiT thêm `cls_loss, dist_loss`.
+- `result.json` gồm cấu hình run, `best_epoch`, `best_val_top1`, `test_loss`, `test_top1`, `test_top5`, `train_time_sec` (smoke không có điểm test).
+- DeiT/Swin ghi thêm `<model>_scaling_summary.csv` (bỏ qua smoke). Smoke dùng thư mục có hậu tố `_smoke`.
+- Thêm `--archive` để tạo ZIP kết quả mô hình.
+- DeiT/Swin không hỗ trợ resume và mặc định chặn ghi đè; `--overwrite` huấn luyện lại từ đầu và thay kết quả của run tương ứng. ResNet có `--resume` theo runner riêng.
+- Có thể lấy Test Top-1 để viết báo cáo; log vẫn giữ các metric khác để kiểm tra.
 
-DeiT/Swin không hỗ trợ resume và mặc định chặn ghi đè; `--overwrite` huấn luyện lại từ đầu và thay kết quả run tương ứng. ResNet có `--resume` theo runner riêng. Có thể lấy Test Top-1 để viết báo cáo; log vẫn giữ các metric khác để kiểm tra.
-
-Việc đổi cấu trúc mã nguồn không bảo đảm số đo giống tuyệt đối giữa các GPU, phiên bản thư viện và môi trường thực thi.
 
 ## 7. Ablation và phân tích
 
 ```bash
 python -m src.ViT.ablation --help
 python -m src.ResNet.ablation --help
-python -m src.ResNet.analysis
+python -m src.ResNet.analysis --only all
 ```
 
-`src/ViT/ablation.py` chứa ablation kiến trúc và positional embedding; `src/ViT/locality.py` chứa các biến thể SPT/LSA dùng qua `src/extension_experiments.py`.
+### 7.1. Ablation ViT
 
-`ResNet.analysis` giữ cấu hình cũ: CIFAR-100, tỷ lệ 100%, checkpoint trong `outputs/checkpoints/`. Cần dữ liệu và checkpoint trước khi chạy; module này không có CLI `--help`.
+`src/ViT/ablation.py` chứa ablation kiến trúc và positional embedding, chọn bằng `--preset`:
 
-## 8. Git
+| Preset | Thay đổi so với baseline |
+|---|---|
+| `no_pos` | Bỏ positional embedding |
+| `conv_stem` | Thay patch embedding bằng stem conv + BatchNorm + GELU |
+| `ps2` / `ps8` | Patch size 2 / 8 |
+| `shallow_wide` | Depth 8, embed_dim 320 |
+| `deep_narrow` | Depth 16, embed_dim 224 |
 
-Data, checkpoint, notebook, kết quả thí nghiệm và thư mục báo cáo `Deep_learning/` được bỏ qua theo `.gitignore`. Hai file hướng dẫn/cài đặt dùng chung là `README.md` và `requirements.txt` ở gốc dự án.
+```bash
+python -m src.ViT.ablation --dataset cifar100 --ratio 100 --preset no_pos
+python -m src.ViT.ablation --dataset cifar100 --ratio 100 --patch_size 2
+```
+
+Có thể ghi đè riêng lẻ bằng `--conv_stem`, `--no_pos_embed`, `--patch_size`, `--depth`, `--embed_dim`, `--num_heads`, và đặt tên run bằng `--tag`.
+
+### 7.2. Ablation ResNet
+
+`src/ResNet/ablation.py` so sánh 6 biến thể với baseline (stem `cifar`, `base_width=60`, layers 2-2-2-2). Chọn nhóm bằng `--exp {stem,depth_width,all}` (mặc định `all`, chạy cả 6 biến thể).
+
+| Tên | Nhóm | Thay đổi |
+|---|---|---|
+| `stem_imagenet` | Convolutional Stem | Conv 7×7 s=2 + MaxPool 3×3 s=2 |
+| `stem_patchify` | Convolutional Stem | Conv 4×4 s=4 kiểu ViT, không chồng lấn |
+| `width_32_d18` | Model Width | ResNet-18, W=32 (khoảng 2,82M tham số) |
+| `width_96_d18` | Model Width | ResNet-18, W=96 (khoảng 25,20M tham số) |
+| `depth_10_w60` | Model Depth | ResNet-10 (layers 1-1-1-1), W=60 (khoảng 4,35M tham số) |
+| `depth_34_w44` | Model Depth | ResNet-34 (layers 3-4-6-3), W=44 (khoảng 10,10M tham số, cùng cỡ baseline) |
+
+```bash
+python -m src.ResNet.ablation --exp stem --dataset cifar100 --ratio 100
+python -m src.ResNet.ablation --exp depth_width --dataset cifar100 --ratio 100
+```
+
+- Mặc định `--dataset cifar100`, `--ratio 100`, `--lr 0.1`, `--weight_decay 5e-4`, 60 epoch; có `--resume` và `--dummy`. Ablation luôn dùng augmentation `basic`.
+- Cần train baseline trước (`resnet_<dataset>_<ratio>_best.pth`) thì bảng kết quả mới có dòng Baseline.
+- Đầu ra: `outputs/checkpoints/ablation_<tên>_<dataset>_<ratio>_best.pth`, log tương ứng trong `outputs/logs/`, và bảng `outputs/tables/resnet_ablation_<dataset>_<ratio>.csv` (không ghi khi `--dummy`).
+- Checkpoint ablation không lưu `base_width`, `layers`, `stem_type`; muốn nạp lại phải tự dựng mô hình theo bảng trên. Không dùng làm teacher cho DeiT.
+
+### 7.3. Phân tích (`analysis_utils.py`)
+
+- **Attention Rollout** và **Mean Attention Distance** cho ViT.
+- **Grad-CAM** (layer3, layer4) cho ResNet.
+- **Translation invariance:** dịch ảnh 0/1/2/4/6 px, đo accuracy và consistency.
+- **Locality sensitivity:** xáo patch theo lưới 1/2/4/8.
+
+
+
+### 7.4. `ResNet.analysis`
+
+```bash
+python -m src.ResNet.analysis --only all   
+```
+
+| `--only` | Nội dung | Đầu ra chính |
+|---|---|---|
+| `curves` | Đường Val Top-1 theo epoch, 3 dataset × 3 mốc dữ liệu | `outputs/figures/resnet_learning_curves.png` |
+| `ablation` | Biểu đồ cột Test Top-1 của ablation CIFAR-100 100% | `outputs/figures/resnet_ablation_chart.png` |
+| `error` | CIFAR-100 100%: accuracy từng lớp, 15 cặp lớp nhầm nhiều nhất, ví dụ đúng/sai độ tự tin cao kèm Grad-CAM layer3 | `outputs/tables/resnet_cifar100_per_class_acc.csv`, `resnet_cifar100_top_confusions.csv`, `outputs/figures/resnet_cifar100_good_vs_bad.png` |
+| `gradcam` | Grad-CAM layer3 và layer4 cho 5 ảnh test đầu tiên của mỗi dataset (100%) | `outputs/figures/resnet_<dataset>_100_gradcam.png` |
+| `inductive` | Translation invariance (dịch 0/1/2/4/6 px) và locality sensitivity (xáo patch lưới 1/2/4/8) cho 3 dataset | `outputs/tables/resnet_inductive_bias_translation.csv`, `resnet_inductive_bias_locality.csv`, `outputs/figures/resnet_inductive_bias.png` |
+
+- Cần có dữ liệu trong `data/` và checkpoint `outputs/checkpoints/resnet_<dataset>_100_best.pth` của cả ba dataset (riêng `error` chỉ cần CIFAR-100). Đường dẫn `data/` đang được cố định trong code.
+- `ablation` và `curves` chỉ dùng các bảng và log đã có; nếu thiếu `resnet_ablation_cifar100_100.csv` thì `ablation` bỏ qua, nếu thiếu log nào thì `curves` bỏ qua đường đó.
+
