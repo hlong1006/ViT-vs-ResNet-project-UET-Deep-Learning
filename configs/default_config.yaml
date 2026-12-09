@@ -43,7 +43,7 @@ datasets:
     mean: [0.4802, 0.4481, 0.3975]
     std: [0.2770, 0.2691, 0.2821]
 
-# MODEL: SmallViT
+# SmallViT
 vit:
   in_channels: 3
   embed_dim: 256
@@ -52,9 +52,7 @@ vit:
   mlp_ratio: 4.0
   qkv_bias: true
   drop_rate: 0.1
-  attn_drop_rate: 0.0
 
-# TRAINING HYPERPARAMS (ViT)
 train:
   optimizer: "AdamW"
   scheduler: "warmup_cosine"
@@ -64,17 +62,16 @@ train:
   lr: 0.001
   min_lr_ratio: 0.01
   weight_decay: 0.05
-  label_smoothing: 0.0
   grad_clip: 1.0
   use_amp: true
 
 
 
-# MODEL & TRAINING HYPERPARAMS (ResNet-18)
+# ResNet-18
 resnet:
   base_width: 60
 
-train_resnet:
+train:
   batch_size: 128
   epochs: 60
   lr: 0.1
