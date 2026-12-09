@@ -13,9 +13,8 @@ Dự án phân tích **inductive bias** và **khả năng học theo lượng d�
 2. [Cấu trúc thư mục](#2-cấu-trúc-thư-mục)
 3. [Dữ liệu và tiền xử lý](#3-dữ-liệu-và-tiền-xử-lý)
 4. [Huấn luyện với các mốc dữ liệu](#4-huấn-luyện-với-các-mốc-dữ-liệu)
-5. [Chạy DeiT/Swin trên Kaggle](#5-chạy-deitswin-trên-kaggle)
-6. [Kết quả và checkpoint](#6-kết-quả-và-checkpoint)
-7. [Ablation và phân tích](#7-ablation-và-phân-tích)
+5. [Kết quả và checkpoint](#5-kết-quả-và-checkpoint)
+6. [Ablation và phân tích](#6-ablation-và-phân-tích)
 
 ## 1. Cài đặt chung
 
@@ -264,7 +263,7 @@ outputs/extensions/<deit|swin>/<dataset>/ratio100_seed42/
 - Có thể lấy Test Top-1 để viết báo cáo; log vẫn giữ các metric khác để kiểm tra.
 
 
-## 7. Ablation và phân tích
+## 6. Ablation và phân tích
 
 ```bash
 python -m src.ViT.ablation --help
@@ -272,7 +271,7 @@ python -m src.ResNet.ablation --help
 python -m src.ResNet.analysis --only all
 ```
 
-### 7.1. Ablation ViT
+### 6.1. Ablation ViT
 
 `src/ViT/ablation.py` chứa ablation kiến trúc và positional embedding, chọn bằng `--preset`:
 
@@ -291,7 +290,7 @@ python -m src.ViT.ablation --dataset cifar100 --ratio 100 --patch_size 2
 
 Có thể ghi đè riêng lẻ bằng `--conv_stem`, `--no_pos_embed`, `--patch_size`, `--depth`, `--embed_dim`, `--num_heads`, và đặt tên run bằng `--tag`.
 
-### 7.2. Ablation ResNet
+### 6.2. Ablation ResNet
 
 `src/ResNet/ablation.py` so sánh 6 biến thể với baseline (stem `cifar`, `base_width=60`, layers 2-2-2-2). Chọn nhóm bằng `--exp {stem,depth_width,all}` (mặc định `all`, chạy cả 6 biến thể).
 
@@ -314,7 +313,7 @@ python -m src.ResNet.ablation --exp depth_width --dataset cifar100 --ratio 100
 - Đầu ra: `outputs/checkpoints/ablation_<tên>_<dataset>_<ratio>_best.pth`, log tương ứng trong `outputs/logs/`, và bảng `outputs/tables/resnet_ablation_<dataset>_<ratio>.csv` (không ghi khi `--dummy`).
 - Checkpoint ablation không lưu `base_width`, `layers`, `stem_type`; muốn nạp lại phải tự dựng mô hình theo bảng trên. Không dùng làm teacher cho DeiT.
 
-### 7.3. Phân tích (`analysis_utils.py`)
+### 6.3. Phân tích (`analysis_utils.py`)
 
 - **Attention Rollout** và **Mean Attention Distance** cho ViT.
 - **Grad-CAM** (layer3, layer4) cho ResNet.
@@ -323,7 +322,7 @@ python -m src.ResNet.ablation --exp depth_width --dataset cifar100 --ratio 100
 
 
 
-### 7.4. `ResNet.analysis`
+### 6.4. `ResNet.analysis`
 
 ```bash
 python -m src.ResNet.analysis --only all   
