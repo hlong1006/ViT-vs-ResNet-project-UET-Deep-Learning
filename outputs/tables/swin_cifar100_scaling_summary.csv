@@ -1,0 +1,2 @@
+model,dataset,ratio,seed,epochs,warmup_epochs,batch_size,lr,weight_decay,alpha,teacher_path,aug_type,params,data_dir,smoke,device,torch_version,train_time_sec,best_epoch,val_top1,best_val_top1,val_top5,test_loss,test_top1,test_top5
+swin,cifar100,100,42,60,5,128,0.001,0.05,,,basic,9420504,/kaggle/working/data,False,cuda,2.11.0+cu130,1292.818137694,57,50.32,50.32,78.54,2.3046506072998048,50.67,78.47

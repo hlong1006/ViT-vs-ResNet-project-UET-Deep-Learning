@@ -91,18 +91,54 @@ def ensure_stratified_splits(
     splits_dir: str,
     seed: int = 42,
 ):
-    os.makedirs(splits_dir, exist_ok=True)
+    targets = np.asarray(targets)
+    if (targets.ndim != 1 or not np.issubdtype(targets.dtype, np.integer)
+            or targets.size == 0 or targets.min() < 0 or targets.max() >= num_classes):
+        raise ValueError("targets must be a non-empty 1D array of valid class indices")
+
     paths = {
         "val": os.path.join(splits_dir, "val_idx.npy"),
         100:   os.path.join(splits_dir, "train_idx_100.npy"),
         50:    os.path.join(splits_dir, "train_idx_50.npy"),
         10:    os.path.join(splits_dir, "train_idx_10.npy"),
     }
+    existing = {key: os.path.exists(path) for key, path in paths.items()}
+    if any(existing.values()):
+        missing = [path for key, path in paths.items() if not existing[key]]
+        if missing:
+            raise FileNotFoundError(
+                "Shared split set is incomplete; refusing to replace existing files. "
+                f"Missing: {missing}"
+            )
 
-    if all(os.path.exists(p) for p in paths.values()):
+        indices = {key: np.load(path, allow_pickle=False) for key, path in paths.items()}
+        for key, values in indices.items():
+            if (values.ndim != 1 or not np.issubdtype(values.dtype, np.integer)
+                    or values.size == 0 or values.min() < 0 or values.max() >= targets.size
+                    or np.unique(values).size != values.size):
+                raise ValueError(f"Invalid split indices in {paths[key]}")
+
+        remaining = train_per_class - val_per_class
+        expected_per_class = {
+            "val": val_per_class,
+            100: remaining,
+            50: remaining // 2,
+            10: remaining // 10,
+        }
+        for key, values in indices.items():
+            counts = np.bincount(targets[values], minlength=num_classes)
+            if not np.all(counts == expected_per_class[key]):
+                raise ValueError(
+                    f"Shared split {paths[key]} has unexpected per-class counts; "
+                    "refusing to regenerate it."
+                )
+        if not set(indices[10]).issubset(indices[50]) or not set(indices[50]).issubset(indices[100]):
+            raise ValueError("Shared train splits must be nested: 10% <= 50% <= 100%")
+        if np.intersect1d(indices[100], indices["val"]).size:
+            raise ValueError("Shared train and validation splits overlap")
         return paths
 
-    targets = np.asarray(targets)
+    os.makedirs(splits_dir, exist_ok=True)
     rng = np.random.default_rng(seed)
 
     remaining = train_per_class - val_per_class
@@ -128,9 +164,9 @@ def ensure_stratified_splits(
     np.save(paths[50],    np.sort(np.concatenate(t50_list)))
     np.save(paths[10],    np.sort(np.concatenate(t10_list)))
 
-    print(f"[Splits] Tạo splits tại {splits_dir}:")
+    print(f"[Splits] Created splits at {splits_dir}:")
     for k, p in paths.items():
-        print(f"  {k:>4}: {len(np.load(p)):,} ảnh")
+        print(f"  {k:>4}: {len(np.load(p)):,} images")
     return paths
 
 
@@ -143,7 +179,7 @@ def setup_tinyimagenet_val(data_dir: str = "data"):
     if not os.path.isdir(images_dir):
         return
 
-    print("[Tiny-ImageNet] Đang tổ chức lại thư mục val/ ...")
+    print("[Tiny-ImageNet] Reorganizing the val/ directory ...")
     with open(annot_file, "r") as f:
         for line in f:
             parts = line.strip().split("\t")
@@ -157,7 +193,7 @@ def setup_tinyimagenet_val(data_dir: str = "data"):
 
     if os.path.isdir(images_dir) and not os.listdir(images_dir):
         os.rmdir(images_dir)
-    print("[Tiny-ImageNet] Tổ chức lại val/ hoàn tất.")
+    print("[Tiny-ImageNet] Finished reorganizing val/.")
 
 
 def _load_tinyimagenet_datasets(data_dir, train_tf, eval_tf):

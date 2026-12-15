@@ -1,0 +1,16 @@
+true_class,pred_class,count
+oak_tree,maple_tree,24
+willow_tree,maple_tree,18
+boy,girl,17
+man,boy,16
+girl,woman,15
+woman,girl,13
+oak_tree,pine_tree,13
+baby,boy,13
+girl,boy,13
+bus,streetcar,13
+crab,lobster,12
+bowl,plate,11
+whale,shark,11
+streetcar,bus,11
+otter,seal,11

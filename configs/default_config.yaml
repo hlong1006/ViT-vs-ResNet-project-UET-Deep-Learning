@@ -1,24 +1,20 @@
 seed: 42
 
-# ======================================================================
-# PATHS
-# ======================================================================
 paths:
   data_dir: "data"
   splits_dir: "data/splits"
-  checkpoints_dir: "outputs/checkpoints"     # ViT, ResNet
-  logs_dir: "outputs/logs"                   # ViT, ResNet
+  checkpoints_dir: "outputs/checkpoints"
+  logs_dir: "outputs/logs"
   figures_dir: "outputs/figures"
   tables_dir: "outputs/tables"
-  extensions_dir: "outputs/extensions"       # DeiT, Swin
-  prepared_data_dir: "outputs/prepared_data" # DeiT, Swin 
-  teacher_dir: "Model_ResNet"                # checkpoint ResNet teacher 
+  prepared_data_dir: "outputs/prepared_data"
+  teacher_dir: "outputs/checkpoints"
 
 
-# DATA & DATASETS 
+
 data:
-  ratios: [10, 50, 100]    
-  aug_type: "basic"       
+  ratios: [10, 50, 100]
+  aug_type: "basic"
 
 datasets:
   cifar10:
@@ -57,7 +53,7 @@ vit:
     qkv_bias: true
     drop_rate: 0.1
     attn_drop_rate: 0.0
-    patch_size:             
+    patch_size:
       cifar10: 4
       cifar100: 4
       tinyimagenet: 8
@@ -69,22 +65,22 @@ vit:
     warmup_epochs: 5
     lr: 0.001
     min_lr_ratio: 0.01
-    weight_decay: 0.05     
+    weight_decay: 0.05
     label_smoothing: 0.0
     grad_clip: 1.0
     use_amp: true
     num_workers: 2
 
 
-# ResNet-18 (CIFARResNet18)
+# ResNet-18
 resnet:
   model:
-    base_width: 60           
+    base_width: 60
     layers: [2, 2, 2, 2]
-    stem_type: "cifar"       
+    stem_type: "cifar"
   train:
     optimizer: "SGD"
-    scheduler: "cosine_annealing"   
+    scheduler: "cosine_annealing"
     batch_size: 128
     epochs: 60
     lr: 0.1
@@ -97,7 +93,7 @@ resnet:
     num_workers: 2
 
 
-# DeiT (SmallDeiT)
+# SmallDeiT
 deit:
   model:
     in_channels: 3
@@ -108,14 +104,14 @@ deit:
     qkv_bias: true
     drop_rate: 0.1
     attn_drop_rate: 0.0
-    patch_size:         
+    patch_size:
       cifar10: 4
       cifar100: 4
       tinyimagenet: 8
   distillation:
     type: "hard"
-    alpha: 0.5               
-    teacher_dir: "Model_ResNet"
+    alpha: 0.5
+    teacher_dir: "outputs/checkpoints"
     teacher_filename: "resnet_{dataset}_{ratio}_best.pth"
   train:
     optimizer: "AdamW"
@@ -125,14 +121,14 @@ deit:
     warmup_epochs: 5
     lr: 0.001
     min_lr_ratio: 0.01
-    weight_decay: 0.05      
+    weight_decay: 0.05
     label_smoothing: 0.0
     grad_clip: 1.0
     use_amp: true
-    num_workers: 0           
+    num_workers: 0
 
 
-# Swin 
+# Swin
 swin:
   model:
     embed_dim: 56
@@ -143,7 +139,7 @@ swin:
     dropout: 0.1
     attention_dropout: 0.0
     stochastic_depth_prob: 0.1
-    patch_size:             
+    patch_size:
       cifar10: 2
       cifar100: 2
       tinyimagenet: 4
@@ -155,8 +151,8 @@ swin:
     warmup_epochs: 5
     lr: 0.001
     min_lr_ratio: 0.01
-    weight_decay: 0.05       
+    weight_decay: 0.05
     label_smoothing: 0.0
     grad_clip: 1.0
     use_amp: true
-    num_workers: 0         
+    num_workers: 0

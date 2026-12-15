@@ -1,5 +1,4 @@
 import csv
-import json
 import random
 import time
 from pathlib import Path
@@ -12,6 +11,15 @@ from torch.nn import functional as F
 from src.data_utils import get_data_loaders, get_dataset_config
 from .model import build_small_swin
 from .training_utils import build_warmup_cosine_scheduler, evaluate
+
+
+def get_output_paths(output_dir, dataset, ratio, seed=42, smoke=False):
+    seed_suffix = f"_seed{seed}" if seed != 42 else ""
+    run_suffix = "smoke" if smoke else "best"
+    stem = f"swin_{dataset}_{ratio}{seed_suffix}_{run_suffix}"
+    root = Path(output_dir)
+    return (root / "checkpoints" / f"{stem}.pth",
+            root / "logs" / f"{stem}_log.csv")
 
 
 def build_model(model_name, dataset):
@@ -52,7 +60,7 @@ def run_experiment(model_name, dataset, ratio, *, epochs=60, warmup_epochs=5,
                    batch_size=128, lr=1e-3, weight_decay=0.05, alpha=0.5,
                    seed=42, num_workers=0, data_dir="data",
                    teacher_dir="outputs/checkpoints", teacher_path=None,
-                   output_dir="outputs/extensions", aug_type="basic",
+                   output_dir="outputs", aug_type="basic",
                    use_amp=True, smoke=False, overwrite=False):
     if ratio not in (10, 50, 100) or epochs < 1 or batch_size < 1:
         raise ValueError("Use ratio 10/50/100, positive epochs and batch_size")
@@ -66,9 +74,12 @@ def run_experiment(model_name, dataset, ratio, *, epochs=60, warmup_epochs=5,
     torch.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    run_dir = Path(output_dir) / model_name / dataset / f"ratio{ratio}_seed{seed}{'_smoke' if smoke else ''}"
-    if run_dir.exists() and any(run_dir.iterdir()) and not overwrite:
-        raise FileExistsError(f"Run already exists: {run_dir}. Use another output_dir/seed or overwrite=True.")
+    output_root = Path(output_dir)
+    checkpoint_path, log_path = get_output_paths(output_root, dataset, ratio, seed, smoke)
+    if not overwrite and (checkpoint_path.exists() or log_path.exists()):
+        raise FileExistsError(
+            f"Run already exists for {dataset} ({ratio}%). Use another output_dir or overwrite=True."
+        )
     teacher = None
     if dataset == "tinyimagenet":
         tiny = Path(data_dir) / "tiny-imagenet-200"
@@ -85,17 +96,14 @@ def run_experiment(model_name, dataset, ratio, *, epochs=60, warmup_epochs=5,
         epochs, warmup_epochs = 2, 1
     model = build_model(model_name, dataset).to(device)
     params = sum(p.numel() for p in model.parameters())
-    run_dir.mkdir(parents=True, exist_ok=True)
-    result_path = run_dir / "result.json"
-    if overwrite and result_path.exists():
-        result_path.unlink()
+    checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
     config = dict(model=model_name, dataset=dataset, ratio=ratio, seed=seed,
                   epochs=epochs, warmup_epochs=warmup_epochs, batch_size=batch_size,
                   lr=lr, weight_decay=weight_decay, alpha=alpha if teacher else None,
                   teacher_path=teacher_path, aug_type=aug_type, params=params,
                   data_dir=str(data_dir), smoke=smoke, device=str(device),
                   torch_version=str(torch.__version__))
-    (run_dir / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     optimizer = torch.optim.AdamW(parameter_groups(model, weight_decay), lr=lr)
     scheduler = build_warmup_cosine_scheduler(optimizer, epochs, warmup_epochs)
     amp = use_amp and device.type == "cuda"
@@ -107,7 +115,7 @@ def run_experiment(model_name, dataset, ratio, *, epochs=60, warmup_epochs=5,
         fields += ["cls_loss", "dist_loss"]
     print(f"{model_name} | {dataset} | {ratio}% | {params:,} params | {device}", flush=True)
     start = time.perf_counter()
-    with (run_dir / "log.csv").open("w", newline="", encoding="utf-8") as stream:
+    with log_path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields)
         writer.writeheader()
         for epoch in range(1, epochs + 1):
@@ -152,7 +160,7 @@ def run_experiment(model_name, dataset, ratio, *, epochs=60, warmup_epochs=5,
             if top1 > best:
                 best = top1
                 torch.save(dict(model_state_dict=model.state_dict(), epoch=epoch,
-                                val_top1=top1, val_top5=top5, **config), run_dir / "best.pth")
+                                val_top1=top1, val_top5=top5, **config), checkpoint_path)
             print(
                 f"Epoch {epoch:03d}/{epochs} | Train Loss: {row['train_loss']:.4f} "
                 f"Acc: {row['train_acc']:.2f}% | Val Loss: {val_loss:.4f} | "
@@ -161,7 +169,7 @@ def run_experiment(model_name, dataset, ratio, *, epochs=60, warmup_epochs=5,
                 flush=True,
             )
     result = dict(config, train_time_sec=time.perf_counter() - start)
-    ckpt = torch.load(run_dir / "best.pth", map_location=device, weights_only=True)
+    ckpt = torch.load(checkpoint_path, map_location=device, weights_only=True)
     result.update(best_epoch=ckpt["epoch"], val_top1=ckpt["val_top1"],
                   best_val_top1=ckpt["val_top1"], val_top5=ckpt["val_top5"])
     if not smoke:
@@ -169,19 +177,29 @@ def run_experiment(model_name, dataset, ratio, *, epochs=60, warmup_epochs=5,
         test_loss, top1, top5 = evaluate(model, test_loader, device)
         result.update(test_loss=test_loss, test_top1=top1, test_top5=top5)
         ckpt.update(test_loss=test_loss, test_top1=top1, test_top5=top5)
-        torch.save(ckpt, run_dir / "best.pth")
+        torch.save(ckpt, checkpoint_path)
         print(
             f"Finished {model_name.upper()} | {dataset.upper()} ({ratio}%) | "
             f"Best Epoch: {ckpt['epoch']} | Best Val Top-1: {ckpt['val_top1']:.2f}% | "
             f"FINAL TEST Top-1: {top1:.2f}% | Top-5: {top5:.2f}%",
             flush=True,
         )
-    result_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
-    print(f"Saved: {run_dir}", flush=True)
+    if not smoke:
+        summary_path = output_root / "tables" / f"swin_{dataset}_scaling_summary.csv"
+        summary_path.parent.mkdir(parents=True, exist_ok=True)
+        new_row = pd.DataFrame([result])
+        if summary_path.exists():
+            old_rows = pd.read_csv(summary_path)
+            new_row = pd.concat([old_rows, new_row], ignore_index=True)
+        new_row = new_row.drop_duplicates(subset=["model", "dataset", "ratio", "seed"], keep="last")
+        new_row.to_csv(summary_path, index=False)
+    print(f"Saved checkpoint: {checkpoint_path}", flush=True)
+    print(f"Saved log: {log_path}", flush=True)
     return result
 
 
-def collect_results(output_dir="outputs/extensions"):
-    rows = [json.loads(p.read_text(encoding="utf-8"))
-            for p in Path(output_dir).glob("*/*/*/result.json")]
-    return pd.DataFrame([row for row in rows if not row.get("smoke")])
+def collect_results(output_dir="outputs"):
+    paths = sorted((Path(output_dir) / "tables").glob("swin_*_scaling_summary.csv"))
+    if not paths:
+        return pd.DataFrame()
+    return pd.concat((pd.read_csv(path) for path in paths), ignore_index=True)

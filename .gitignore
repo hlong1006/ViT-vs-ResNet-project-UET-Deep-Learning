@@ -12,10 +12,13 @@
 /cifar-10-python.tar/
 
 # Trained models and experiment artifacts (keep source code in src/models/)
+/outputs/*
+!/outputs/figures/
+!/outputs/logs/
+!/outputs/tables/
 /[Mm]odel*/
 /DeiT/
 /Swin/
-/checkpoints/
 *.pth
 *.pt
 *.ckpt
@@ -25,19 +28,16 @@
 *.hdf5
 *.pkl
 
-# Jupyter notebooks
-/notebooks/
-*.ipynb
-.ipynb_checkpoints/
 
-# Ignore all outputs (checkpoints, figures, logs, tables) except .gitkeep
-outputs/*
-!outputs/checkpoints/
-!outputs/logs/
-!outputs/figures/
-!outputs/tables/
-outputs/*/*
-!outputs/*/.gitkeep
+
+# # Ignore all outputs (checkpoints, figures, logs, tables) except .gitkeep
+# outputs/*
+# !outputs/checkpoints/
+# !outputs/logs/
+# !outputs/figures/
+# !outputs/tables/
+# outputs/*/*
+# !outputs/*/.gitkeep
 
 # Local report sources and PDF
 /Deep_learning/

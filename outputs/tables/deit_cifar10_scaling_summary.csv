@@ -1,0 +1,2 @@
+model,dataset,ratio,seed,epochs,warmup_epochs,batch_size,lr,weight_decay,alpha,teacher_path,aug_type,params,data_dir,smoke,device,torch_version,train_time_sec,best_epoch,val_top1,best_val_top1,val_top5,test_loss,test_top1,test_top5
+deit,cifar10,100,42,60,5,128,0.001,0.05,0.5,/kaggle/input/datasets/sonloshuke/model-resnet/Model_ResNet/resnet_cifar10_100_best.pth,basic,9512724,/kaggle/working/data,False,cuda,2.11.0+cu130,2594.7692290100003,55,73.5,73.5,98.28,0.8211319025039673,73.23,97.97

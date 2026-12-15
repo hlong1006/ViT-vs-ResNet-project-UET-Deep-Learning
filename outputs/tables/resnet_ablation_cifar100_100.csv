@@ -1,0 +1,8 @@
+group,name,desc,dataset,ratio,stem_type,base_width,layers,params,best_epoch,best_val_top1,test_top1,test_top5,train_min
+Baseline,baseline_cifar_w60_d18,"CIFAR Stem (3x3 s=1), ResNet-18, W=60",cifar100,100,cifar,60,2-2-2-2,9865120,56,76.14,75.63,92.31,
+Convolutional Stem,stem_imagenet,ImageNet Stem (Conv 7x7 s=2 + MaxPool 3x3 s=2),cifar100,100,imagenet,60,2-2-2-2,9872320,56,58.52,58.41,81.9,9.09
+Convolutional Stem,stem_patchify,"Patchify Stem kiểu ViT (Conv 4x4 s=4, không chồng lấn)",cifar100,100,patchify,60,2-2-2-2,9866380,59,56.14,56.68,80.28,7.71
+Model Width,width_32_d18,"Hẹp hơn (ResNet-18, W=32)",cifar100,100,cifar,32,2-2-2-2,2820740,59,72.62,72.23,91.07,11.44
+Model Width,width_96_d18,"Rộng hơn (ResNet-18, W=96)",cifar100,100,cifar,96,2-2-2-2,25198276,57,76.98,76.62,93.05,49.74
+Model Depth,depth_10_w60,"Nông hơn (ResNet-10, layers=1-1-1-1, W=60)",cifar100,100,cifar,60,1-1-1-1,4353520,59,73.2,72.65,91.14,18.01
+Model Depth,depth_34_w44,"Sâu hơn cùng ~10M params (ResNet-34, layers=3-4-6-3, W=44)",cifar100,100,cifar,44,3-4-6-3,10096032,59,74.82,73.91,91.32,36.08

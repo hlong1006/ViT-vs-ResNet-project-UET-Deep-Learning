@@ -1,7 +1,7 @@
 import argparse
 import json
-import shutil
 import sys
+import zipfile
 from pathlib import Path
 
 if __package__ in (None, ""):
@@ -9,7 +9,7 @@ if __package__ in (None, ""):
     __package__ = "src.Swin"
 
 from .prepare_data import inspect_data, prepare_data
-from .trainer import run_experiment, collect_results
+from .trainer import run_experiment, collect_results, get_output_paths
 
 
 def parse_args(argv=None):
@@ -21,7 +21,8 @@ def parse_args(argv=None):
                         help="Input root containing split .npy folders and image folders")
     parser.add_argument("--data-dir", type=Path, default=repo / "outputs" / "prepared_data",
                         help="Writable staging directory; original input is preserved")
-    parser.add_argument("--output-dir", type=Path, default=repo / "outputs" / "extensions")
+    parser.add_argument("--output-dir", type=Path, default=repo / "outputs",
+                        help="Output root containing checkpoints/, logs/ and tables/")
     parser.add_argument("--epochs", type=int, default=60)
     parser.add_argument("--warmup-epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=128)
@@ -53,10 +54,13 @@ def main(argv=None):
         images, splits = inspect_data(args.data_source, dataset)
 
         print(f"{dataset}: images={images}; splits={splits}")
-        suffix = "_smoke" if args.smoke else ""
-        run_dir = args.output_dir / "swin" / dataset / f"ratio{args.ratio}_seed{args.seed}{suffix}"
-        if not args.check_only and run_dir.exists() and any(run_dir.iterdir()) and not args.overwrite:
-            raise FileExistsError(f"Run exists: {run_dir}. Choose new output-dir/seed or --overwrite.")
+        checkpoint, log = get_output_paths(
+            args.output_dir, dataset, args.ratio, args.seed, args.smoke
+        )
+        if not args.check_only and not args.overwrite and (checkpoint.exists() or log.exists()):
+            raise FileExistsError(
+                f"Run exists for {dataset} ({args.ratio}%). Use another output-dir or --overwrite."
+            )
         plans.append(dataset)
     if args.check_only:
         print("Inputs validated. No images copied and no training started.")
@@ -76,13 +80,15 @@ def main(argv=None):
     results = collect_results(args.output_dir)
     if not results.empty:
         results = results[results["model"] == "swin"].sort_values(["dataset", "ratio", "seed"])
-        summary = args.output_dir / "swin_scaling_summary.csv"
-        results.to_csv(summary, index=False)
         print(results[["dataset", "ratio", "seed", "test_top1", "test_top5"]].to_string(index=False))
-        print(f"Summary: {summary}")
+        print(f"Summaries: {args.output_dir / 'tables'}")
     if args.archive:
-        archive = shutil.make_archive(str(args.output_dir / "swin_results"), "zip",
-                                      root_dir=args.output_dir / "swin")
+        archive = args.output_dir / "swin_results.zip"
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for folder, pattern in (("checkpoints", "swin_*"), ("logs", "swin_*"),
+                                    ("tables", "swin_*_scaling_summary.csv")):
+                for path in (args.output_dir / folder).glob(pattern):
+                    zf.write(path, path.relative_to(args.output_dir))
         print(f"Archive: {archive}")
 
 

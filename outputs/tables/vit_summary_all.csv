@@ -1,0 +1,16 @@
+variant,dataset,ratio,patch_size,embed_dim,depth,num_heads,val_top1,test_top1,params_M
+baseline,cifar10,10,4,256,12,8,53.02,52.84,9.51
+baseline,cifar10,50,4,256,12,8,64.94,63.42,9.51
+baseline,cifar10,100,4,256,12,8,75.12,73.36,9.51
+baseline,cifar100,10,4,256,12,8,18.66,18.92,9.53
+baseline,cifar100,50,4,256,12,8,33.76,33.65,9.53
+baseline,cifar100,100,4,256,12,8,43.3,44.08,9.53
+baseline,tinyimagenet,10,8,256,12,8,10.01,10.06,9.6
+baseline,tinyimagenet,50,8,256,12,8,23.33,23.07,9.6
+baseline,tinyimagenet,100,8,256,12,8,37.41,38.16,9.6
+conv_stem,cifar100,100,4,256,12,8,59.82,58.9,9.78
+deep_narrow,cifar100,100,4,224,16,8,44.72,45.17,9.73
+no_pos,cifar100,100,4,256,12,8,37.46,37.33,9.52
+ps2,cifar100,100,2,256,12,8,43.68,44.8,9.57
+ps8,cifar100,100,8,256,12,8,38.22,39.06,9.56
+shallow_wide,cifar100,100,4,320,8,8,38.54,39.24,9.93

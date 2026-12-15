@@ -81,9 +81,9 @@ def run_error_analysis_and_examples(dataset: str = "cifar100", ratio: int = 100)
     os.makedirs("outputs/tables", exist_ok=True)
     per_class_df.to_csv(f"outputs/tables/resnet_{dataset}_per_class_acc.csv", index=False)
 
-    print("\n--- Top 10 lớp khó nhất (Accuracy thấp nhất) ---")
+    print("\n--- 10 Hardest Classes (Lowest Accuracy) ---")
     print(per_class_df.head(10).to_string(index=False))
-    print("\n--- Top 10 lớp dễ nhất (Accuracy cao nhất) ---")
+    print("\n--- 10 Easiest Classes (Highest Accuracy) ---")
     print(per_class_df.tail(10).sort_values("accuracy", ascending=False).to_string(index=False))
 
     err_mask = preds != targets
@@ -97,7 +97,7 @@ def run_error_analysis_and_examples(dataset: str = "cifar100", ratio: int = 100)
         })
     conf_df = pd.DataFrame(conf_rows)
     conf_df.to_csv(f"outputs/tables/resnet_{dataset}_top_confusions.csv", index=False)
-    print("\n--- Top 15 cặp lớp hay bị nhầm nhất (True -> Pred) ---")
+    print("\n--- 15 Most Frequent Confusions (True -> Predicted) ---")
     print(conf_df.to_string(index=False))
 
     correct_idx = np.where(preds == targets)[0]

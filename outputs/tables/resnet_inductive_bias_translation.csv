@@ -1,0 +1,16 @@
+dataset,shift_px,top1_acc,consistency
+cifar10,0,94.41,100.0
+cifar10,1,94.1,97.38
+cifar10,2,93.63,96.42
+cifar10,4,91.31,93.95
+cifar10,6,86.48,88.3
+cifar100,0,75.63,100.0
+cifar100,1,75.16,89.43
+cifar100,2,73.88,85.41
+cifar100,4,69.95,77.67
+cifar100,6,62.16,67.01
+tinyimagenet,0,63.99,100.0
+tinyimagenet,1,63.39,87.36
+tinyimagenet,2,62.6,82.42
+tinyimagenet,4,61.53,77.17
+tinyimagenet,6,59.04,73.51

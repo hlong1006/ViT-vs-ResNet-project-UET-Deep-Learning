@@ -38,30 +38,29 @@ notebooks/
 outputs/
 data/
 src/
-  data_utils.py            # Dữ liệu dùng chung 
+  data_utils.py            # Dữ liệu dùng chung
   analysis_utils.py        # Phân tích attention, Grad-CAM
-  extension_experiments.py 
   ViT/
     model.py
     trainer.py
     train.py
     ablation.py
   ResNet/
-    model.py            
-    trainer.py              
+    model.py
+    trainer.py
     train.py
     ablation.py
-    analysis.py            
-  DeiT/                     
-    model.py               
-    vit.py                  
-    resnet.py             
+    analysis.py
+  DeiT/
+    model.py
+    vit.py
+    resnet.py
     trainer.py
     training_utils.py
     prepare_data.py
     train.py
   Swin/
-    model.py                
+    model.py
     trainer.py
     training_utils.py
     prepare_data.py
@@ -84,11 +83,23 @@ data/
     val/
   splits/
     cifar10/
+      train_idx_10.npy
+      train_idx_50.npy
+      train_idx_100.npy
+      val_idx.npy
     cifar100/
+      train_idx_10.npy
+      train_idx_50.npy
+      train_idx_100.npy
+      val_idx.npy
     tinyimagenet/
+      train_idx_10.npy
+      train_idx_50.npy
+      train_idx_100.npy
+      val_idx.npy
 ```
 
-- File `.npy` trong `splits/` chỉ chứa chỉ số ảnh, không chứa ảnh hay embedding. Cần cả dữ liệu gốc đã giải nén lẫn các split đã chốt để so sánh công bằng giữa các mô hình.
+- File `.npy` trong `splits/` chỉ chứa chỉ số ảnh, không chứa ảnh hay embedding. Cần dữ liệu gốc đã giải nén và cùng một bộ split đã chốt để so sánh công bằng giữa các mô hình.
 
 ### 3.2. Chia dữ liệu
 
@@ -100,7 +111,8 @@ data/
 
 Quy ước:
 
-- Split stratified theo class, seed 42. Train và validation không giao nhau.
+- Nếu chưa có file split, code tạo split stratified theo class bằng seed 42. Nếu bộ split dùng chung đã có đủ bốn file `.npy`, code xác thực rồi giữ nguyên; seed huấn luyện không thay đổi split đó. Train và validation không giao nhau.
+- Nếu chỉ có một phần các file split, code dừng với lỗi thay vì tự tạo lại và ghi đè bộ split chung.
 - Các tập train lồng nhau: 10% ⊂ 50% ⊂ 100%.
 - Val được tách từ train gốc trước, sau đó các mốc 10/50/100% được tính trên phần còn lại. Vì vậy "100%" tương ứng 90% train gốc và "10%" tương ứng khoảng 9% train gốc. 
 - Test là tập test chính thức. Với Tiny-ImageNet, thư mục `val/` được dùng làm test vì `test/` không có nhãn.
@@ -130,7 +142,7 @@ Quy ước:
 ```bash
 python -m src.ViT.train --dataset cifar100 --ratio 100
 python -m src.ResNet.train --dataset cifar100 --ratio 100
-python -m src.DeiT.train --dataset cifar100 --ratio 100 --teacher-dir Model_ResNet
+python -m src.DeiT.train --dataset cifar100 --ratio 100
 python -m src.Swin.train --dataset cifar100 --ratio 100
 ```
 
@@ -144,7 +156,7 @@ Thay `cifar100` bằng `cifar10` hoặc `tinyimagenet`.
 | Swin | Có | Mặc định 100% |
 
 ```bash
-python -m src.DeiT.train --dataset all --ratio 100 --teacher-dir Model_ResNet
+python -m src.DeiT.train --dataset all --ratio 100
 python -m src.Swin.train --dataset all --ratio 100
 ```
 
@@ -189,13 +201,13 @@ python -m src.Swin.train --dataset all --ratio 100
 DeiT cần checkpoint ResNet cùng dataset và cùng tỷ lệ, ví dụ:
 
 ```text
-Model_ResNet/
-  resnet_cifar10_100_best.pth
-  resnet_cifar100_100_best.pth
-  resnet_tinyimagenet_100_best.pth
+outputs/checkpoints/
+  ├── resnet_cifar10_100_best.pth
+  ├── resnet_cifar100_100_best.pth
+  └── resnet_tinyimagenet_100_best.pth
 ```
 
-- `--teacher-dir` mặc định là `Model_ResNet/` ở gốc dự án. Có thể dùng `--teacher-path` khi chạy một dataset (không dùng được với `--dataset all`).
+- `--teacher-dir` mặc định là `outputs/checkpoints/`. Có thể dùng `--teacher-path` khi chạy một dataset (không dùng được với `--dataset all`).
 - Dùng checkpoint baseline `*_best.pth` đúng kiến trúc, không dùng checkpoint ablation khác kiến trúc.
 - Teacher là ResNet-18 tùy chỉnh (stem CIFAR 3×3, `base_width` đọc từ checkpoint, mặc định 60, khoảng 10M tham số). Checkpoint được nạp với `strict=True`, sau đó đóng băng và chuyển sang eval.
 - Nếu checkpoint có metadata `dataset`, `ratio`, `num_classes` mà không khớp thì báo lỗi; nếu thiếu metadata thì chỉ in cảnh báo, cần tự kiểm tra nguồn gốc checkpoint.
@@ -212,7 +224,7 @@ Model_ResNet/
 | `--num-workers` | 0 | Phù hợp Windows; dùng 2 trên Kaggle |
 | `--no-amp` | tắt | Thêm để tắt mixed precision |
 | `--alpha` | 0,5 | Chỉ DeiT |
-| `--teacher-dir` / `--teacher-path` | `Model_ResNet/` | Chỉ DeiT |
+| `--teacher-dir` / `--teacher-path` | `outputs/checkpoints/` | Chỉ DeiT |
 
 Thiết bị tự chọn CUDA nếu có.
 
@@ -220,19 +232,20 @@ Thiết bị tự chọn CUDA nếu có.
 
 - `--data-source` (mặc định `data/`): thư mục đầu vào, chỉ đọc. Cần có đúng một thư mục ảnh (`splits/<folder>` hoặc `<folder>`) và đúng một thư mục split (`<dataset>/` hoặc `splits/<dataset>/`), với `<folder>` là `cifar-10-batches-py`, `cifar-100-python` hoặc `tiny-imagenet-200`.
 - Trước khi train, `prepare_data` kiểm tra: đủ file ảnh, chỉ số split là số nguyên không trùng và nằm trong giới hạn, các split lồng nhau 10% ⊂ 50% ⊂ 100%, train và val không giao nhau.
+- Khi loader đọc split, `data_utils.py` còn xác thực số mẫu mỗi class theo cấu hình dataset.
 - Sau đó ảnh và split được **copy** sang `--data-dir` (mặc định `outputs/prepared_data/`). Chạy lại sẽ không copy lại nếu nguồn không đổi; nếu split khác bản đã copy hoặc nguồn ảnh đổi thì báo lỗi, cần chọn `--data-dir` mới.
 - Bước này không tự tải dữ liệu: ảnh gốc phải có sẵn trong `--data-source`.
 
 ### 4.5. Kiểm tra trước khi chạy dài
 
 ```bash
-python -m src.DeiT.train --dataset cifar100 --check-only --teacher-dir Model_ResNet
+python -m src.DeiT.train --dataset cifar100 --check-only
 python -m src.Swin.train --dataset cifar100 --check-only
-python -m src.DeiT.train --dataset cifar100 --smoke --teacher-dir Model_ResNet
+python -m src.DeiT.train --dataset cifar100 --smoke
 python -m src.Swin.train --dataset cifar100 --smoke
 ```
 
-- `--check-only`: kiểm tra cấu trúc input/split, teacher của DeiT và việc run đã tồn tại hay chưa; không copy dữ liệu, không train, không kiểm tra tính toàn vẹn của từng ảnh.
+- `--check-only`: kiểm tra cấu trúc input/split và teacher của DeiT; không copy dữ liệu, không train, không kiểm tra tính toàn vẹn của từng ảnh.
 - `--smoke`: chạy hai epoch, tối đa hai batch train/validation mỗi epoch, không chấm test.
 - ViT/ResNet có `--dummy`: chạy hai epoch nhưng không giới hạn hai batch như `--smoke`.
 
@@ -243,22 +256,23 @@ python -m src.Swin.train --dataset cifar100 --smoke
 
 - Checkpoint baseline ViT: `vit_<dataset>_<ratio>_best.pth` (kèm test loss, Top-1, Top-5 và cấu hình mô hình).
 - Checkpoint ablation ViT: `vit_ablation_<dataset>_<ratio>_<tag>_best.pth`.
+- Checkpoint baseline ResNet: `resnet_<dataset>_<ratio>_best.pth`; khi bật `--resume`, checkpoint gần nhất là `resnet_<dataset>_<ratio>_last.pth`.
 - Log CSV của ViT gồm: `epoch, train_loss, val_loss, val_top1, val_top5, lr, time_sec`; log của ResNet có thêm `train_acc`.
+- Ablation ResNet ghi `outputs/checkpoints/ablation_<tag>_<dataset>_<ratio>_best.pth`, log tương ứng dưới `outputs/logs/` và bảng `outputs/tables/resnet_ablation_<dataset>_<ratio>.csv`.
+- Notebook `notebooks/vit_visualization.ipynb` đọc checkpoint/log ViT, ghi `outputs/tables/vit_summary_all.csv` và các hình `vit_*.png` trong `outputs/figures/`. Cell đầu notebook hiện đặt cứng `PROJECT_ROOT`; cần đổi giá trị này nếu repo nằm ở đường dẫn khác.
 
-**DeiT/Swin** mặc định lưu:
+**DeiT/Swin** lưu theo layout checkpoint, log và bảng dùng trong workspace:
 
 ```text
-outputs/extensions/<deit|swin>/<dataset>/ratio100_seed42/
-  config.json
-  log.csv
-  best.pth
-  result.json
+outputs/checkpoints/<model>_<dataset>_<ratio>_best.pth
+outputs/logs/<model>_<dataset>_<ratio>_best_log.csv
+outputs/tables/<model>_<dataset>_scaling_summary.csv
 ```
 
-- `log.csv` của DeiT/Swin gồm: `epoch, train_loss, train_acc, val_loss, val_top1, val_top5, lr, time_sec`; DeiT thêm `cls_loss, dist_loss`.
-- `result.json` gồm cấu hình run, `best_epoch`, `best_val_top1`, `test_loss`, `test_top1`, `test_top5`, `train_time_sec` (smoke không có điểm test).
-- DeiT/Swin ghi thêm `<model>_scaling_summary.csv` (bỏ qua smoke). Smoke dùng thư mục có hậu tố `_smoke`.
-- Thêm `--archive` để tạo ZIP kết quả mô hình.
+- Checkpoint của run đầy đủ lưu cấu hình, epoch tốt nhất, validation metrics và test metrics; checkpoint smoke không có test metrics. Summary lưu cấu hình, metric và teacher path (DeiT); smoke không ghi summary.
+- Log gồm `epoch, train_loss, train_acc, val_loss, val_top1, val_top5, lr, time_sec`; DeiT thêm `cls_loss, dist_loss`.
+- Với seed mặc định 42, file dùng tên như trên; seed khác thêm `_seed<seed>` trước `_best`. Smoke dùng hậu tố `_smoke` và không ghi summary.
+- `--archive` tạo `outputs/deit_results.zip` hoặc `outputs/swin_results.zip` (đổi sang thư mục `--output-dir` nếu có).
 - DeiT/Swin không hỗ trợ resume và mặc định chặn ghi đè; `--overwrite` huấn luyện lại từ đầu và thay kết quả của run tương ứng. ResNet có `--resume` theo runner riêng.
 - Có thể lấy Test Top-1 để viết báo cáo; log vẫn giữ các metric khác để kiểm tra.
 
