@@ -172,7 +172,7 @@ python -m src.Swin.train --dataset all --ratio 100
 - ResNet-18 tùy chỉnh với `base_width=60` (độ rộng các stage 60/120/240/480, khoảng 9,87M tham số theo chú thích trong code, nhằm khớp với ViT).
 - Stem mặc định `cifar` (conv 3×3, stride 1, không maxpool). Có thêm `imagenet` (7×7 s=2 + MaxPool) và `patchify` (4×4 s=4) dùng cho ablation.
 - Tối ưu: SGD momentum 0,9, `lr=0.1`, `weight_decay=5e-4`, label smoothing 0,1, `CosineAnnealingLR` (`eta_min=1e-5`, không warmup), AMP khi có CUDA, không grad clip.
-- Mặc định: 60 epoch, batch 128, seed 42, augmentation `basic` (đổi bằng `--aug_type strong`), `--num_workers 2`.
+- Mặc định: 60 epoch, batch 128 (CIFAR-10/100) / 64 (Tiny-ImageNet), seed 42, augmentation `basic` (đổi bằng `--aug_type strong`), `--num_workers 2`.
 - Chạy `python -m src.ResNet.train` không có tham số sẽ train CIFAR-100 với cả ba mốc 10/50/100%; dùng `--dataset all --ratio all` để chạy đủ 9 cấu hình.
 - Đầu ra: `outputs/checkpoints/resnet_<dataset>_<ratio>_best.pth` (kèm `dataset`, `ratio`, `num_classes`, `base_width` và điểm test), `_last.pth` khi dùng `--resume`, log `outputs/logs/resnet_<dataset>_<ratio>_best_log.csv`, và bảng `outputs/tables/resnet_scaling_summary.csv` (gộp với các lần chạy trước, trùng dataset và ratio thì giữ dòng mới nhất).
 - Các file `resnet_*_best.pth` này chính là teacher của DeiT.

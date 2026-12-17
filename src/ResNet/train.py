@@ -17,6 +17,7 @@ from src.ViT.trainer import evaluate
 
 ALL_DATASETS = list(DATASET_CONFIGS.keys())  # ["cifar10", "cifar100", "tinyimagenet"]
 ALL_RATIOS = [10, 50, 100]
+DEFAULT_BATCH_SIZES = {"cifar10": 128, "cifar100": 128, "tinyimagenet": 64}
 
 
 def seed_everything(seed: int = 42):
@@ -46,7 +47,12 @@ def parse_args():
         help="Tỷ lệ dữ liệu train: 10, 50, 100 hoặc 'all'",
     )
     parser.add_argument("--epochs", type=int, default=60)
-    parser.add_argument("--batch_size", type=int, default=128)
+    parser.add_argument(
+        "--batch_size",
+        type=int,
+        default=None,
+        help="Mặc định: 128 cho CIFAR-10/100, 64 cho Tiny-ImageNet",
+    )
     parser.add_argument("--lr", type=float, default=0.1)
     parser.add_argument("--weight_decay", type=float, default=5e-4)
     parser.add_argument("--base_width", type=int, default=60, help="60 -> ~9.87M params (khớp ViT)")
@@ -66,11 +72,12 @@ def run_single_experiment(dataset: str, ratio: int, args, device: torch.device) 
 
     epochs = 2 if args.dummy else args.epochs
     suffix = "dummy" if args.dummy else "best"
+    batch_size = args.batch_size if args.batch_size is not None else DEFAULT_BATCH_SIZES.get(dataset, 128)
 
     train_loader, val_loader, test_loader = get_data_loaders(
         dataset=dataset,
         ratio=ratio,
-        batch_size=args.batch_size,
+        batch_size=batch_size,
         aug_type=args.aug_type,
         data_dir=args.data_dir,
         num_workers=args.num_workers,
@@ -86,7 +93,7 @@ def run_single_experiment(dataset: str, ratio: int, args, device: torch.device) 
     print(
         f"\n[ResNet18 w={args.base_width}] {dataset} ({ratio}%) | "
         f"train={len(train_loader.dataset)} val={len(val_loader.dataset)} test={len(test_loader.dataset)} | "
-        f"params={count_parameters(model):,} | epochs={epochs} | device={device}\n"
+        f"params={count_parameters(model):,} | epochs={epochs} | bs={batch_size} | device={device}\n"
     )
 
     best_val_top1 = train_resnet(

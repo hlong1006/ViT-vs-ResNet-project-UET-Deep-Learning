@@ -12,8 +12,6 @@ from src.data_utils import get_data_loaders, get_dataset_config
 from .model import SmallDeiT
 from .resnet import build_cifar_resnet18_10m
 from .training_utils import build_warmup_cosine_scheduler, evaluate
-
-
 def get_output_paths(output_dir, dataset, ratio, seed=42, smoke=False):
     seed_suffix = f"_seed{seed}" if seed != 42 else ""
     run_suffix = "smoke" if smoke else "best"
