@@ -114,12 +114,11 @@ def main():
 
     best_ckpt = torch.load(save_ckpt, map_location=device, weights_only=True)
     model.load_state_dict(best_ckpt["model_state_dict"])
-    test_loss, test_top1, test_top5 = evaluate(model, test_loader, device)
+    test_loss, test_top1, _ = evaluate(model, test_loader, device)
 
     best_ckpt.update({
         "test_loss": round(test_loss, 4),
         "test_top1": round(test_top1, 2),
-        "test_top5": round(test_top5, 2),
         "dataset": args.dataset,
         "ratio": args.ratio,
         "img_size": img_size,
