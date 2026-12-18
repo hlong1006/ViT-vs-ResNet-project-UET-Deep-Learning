@@ -39,9 +39,11 @@
 # outputs/*/*
 # !outputs/*/.gitkeep
 
-# Local report sources and PDF
+# Local report sources, PDF and slides
 /Deep_learning/
-/Deep_learning.pdf
+/Deep_learning*.pdf
+/report/
+*.pptx
 
 # LaTeX build artifacts; keep .tex, .bib and figure assets
 *.aux

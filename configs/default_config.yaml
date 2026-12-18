@@ -81,7 +81,10 @@ resnet:
   train:
     optimizer: "SGD"
     scheduler: "cosine_annealing"
-    batch_size: 128
+    batch_size:
+      cifar10: 128
+      cifar100: 128
+      tinyimagenet: 64
     epochs: 60
     lr: 0.1
     momentum: 0.9
