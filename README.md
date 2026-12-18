@@ -5,7 +5,7 @@ Dự án phân tích **inductive bias** và **khả năng học theo lượng d�
 - **Dataset:** CIFAR-10, CIFAR-100, Tiny-ImageNet
 - **Mốc dữ liệu train:** 10%, 50%, 100%
 
-[Google Drive chung](https://drive.google.com/drive/folders/1MlTVdPWpktIs8tFy2v8-Z1Us7uvJbutn?usp=sharing) · [Tài liệu nhóm](https://docs.google.com/document/d/1mdKMNC1aZ0henCxDEWD34hTnsMqBagocRfSFU9qX4W8/edit?tab=t.n1ycc83jo814)
+[Google Drive chung](https://drive.google.com/drive/folders/1MlTVdPWpktIs8tFy2v8-Z1Us7uvJbutn?usp=sharing)
 
 ## Mục lục
 
