@@ -34,7 +34,18 @@ python -m pip install -r requirements.txt
 ```text
 README.md
 requirements.txt
+configs/
+  default_config.yaml      # Siêu tham số chung của 4 mô hình
+scripts/
+  train_resnet.py          # Chạy full ResNet-18 (9 mốc + ablation + analysis)
+  train_vit.py             # Chạy full SmallViT (9 mốc + 6 ablation)
+  train_deit.py            # Chạy full SmallDeiT (3 dataset, 100%)
+  train_swin.py            # Chạy full Swin (3 dataset, 100%)
 notebooks/
+  resnet_results.ipynb     # Tổng hợp bảng kết quả & đường cong ResNet-18
+  vit_results.ipynb        # Tổng hợp bảng kết quả & đường cong SmallViT
+  deit_results.ipynb       # Tổng hợp bảng kết quả & loss DeiT
+  swin_results.ipynb       # Tổng hợp bảng kết quả Swin & so sánh 4 mô hình
 outputs/
 data/
 src/
@@ -249,6 +260,28 @@ python -m src.Swin.train --dataset cifar100 --smoke
 - `--smoke`: chạy hai epoch, tối đa hai batch train/validation mỗi epoch, không chấm test.
 - ViT/ResNet có `--dummy`: chạy hai epoch nhưng không giới hạn hai batch như `--smoke`.
 
+### 4.6. Chạy lại từ đầu bằng `scripts/` và tái tạo bảng kết quả
+
+Để chạy huấn luyện lại từ đầu (60 epoch, xuất đầy đủ checkpoint trong `outputs/checkpoints/`, log từng epoch trong `outputs/logs/` và bảng tổng hợp trong `outputs/tables/`), chạy theo đúng thứ tự (ResNet trước DeiT vì DeiT cần checkpoint teacher ResNet):
+
+```bash
+# 1. ResNet-18: 9 mốc scaling + 6 ablation + analysis (tự tải CIFAR-10/100 và tạo splits/)
+python scripts/train_resnet.py
+
+# 2. SmallViT: 9 mốc scaling + 6 ablation
+python scripts/train_vit.py
+
+# 3. SmallDeiT: 3 dataset ở mốc 100% (dùng teacher ResNet từ bước 1)
+python scripts/train_deit.py
+
+# 4. Swin tùy chỉnh: 3 dataset ở mốc 100%
+python scripts/train_swin.py
+```
+
+- Với Tiny-ImageNet, cần giải nén sẵn `tiny-imagenet-200/` vào `data/` trước khi chạy (hoặc tải từ Google Drive chung ở đầu README).
+- Mỗi script đều hỗ trợ `--dry-run` (in danh sách lệnh không chạy) và `--smoke` (chạy thử nhanh 2 epoch trên CIFAR-100, lưu riêng hậu tố `_dummy`/`_smoke`, không ghi đè kết quả chính).
+- Sau khi có log và bảng CSV trong `outputs/tables/` và `outputs/logs/` (đã có sẵn trong repo), mở 4 notebook `notebooks/resnet_results.ipynb`, `notebooks/vit_results.ipynb`, `notebooks/deit_results.ipynb`, `notebooks/swin_results.ipynb` và chạy **Run All** để tái tạo các bảng kết quả chính (Bảng 2–5) và đường cong hội tụ.
+
 
 ## 5. Kết quả và checkpoint
 
@@ -259,7 +292,6 @@ python -m src.Swin.train --dataset cifar100 --smoke
 - Checkpoint baseline ResNet: `resnet_<dataset>_<ratio>_best.pth`; khi bật `--resume`, checkpoint gần nhất là `resnet_<dataset>_<ratio>_last.pth`.
 - Log CSV của ViT gồm: `epoch, train_loss, val_loss, val_top1, val_top5, lr, time_sec`; log của ResNet có thêm `train_acc`.
 - Ablation ResNet ghi `outputs/checkpoints/ablation_<tag>_<dataset>_<ratio>_best.pth`, log tương ứng dưới `outputs/logs/` và bảng `outputs/tables/resnet_ablation_<dataset>_<ratio>.csv`.
-- Notebook `notebooks/vit_visualization.ipynb` đọc checkpoint/log ViT, ghi `outputs/tables/vit_summary_all.csv` và các hình `vit_*.png` trong `outputs/figures/`. Cell đầu notebook hiện đặt cứng `PROJECT_ROOT`; cần đổi giá trị này nếu repo nằm ở đường dẫn khác.
 
 **DeiT/Swin** lưu theo layout checkpoint, log và bảng dùng trong workspace:
 
